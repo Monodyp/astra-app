@@ -70,13 +70,39 @@ const deadzone = (v: number, dz: number) =>
   Math.sign(v) * Math.max(0, Math.abs(v) - dz);
 
 /* ------------------------------------------------------------------ */
+/* Shared ticker: ONE requestAnimationFrame loop for every card, and   */
+/* it only exists while at least one card needs it.                    */
+/* ------------------------------------------------------------------ */
+const tickers = new Set<(now: number) => void>();
+let tickerRaf = 0;
+
+const runTickers = (now: number) => {
+  tickerRaf = requestAnimationFrame(runTickers);
+  tickers.forEach((fn) => fn(now));
+};
+
+const addTicker = (fn: (now: number) => void) => {
+  tickers.add(fn);
+  if (!tickerRaf) tickerRaf = requestAnimationFrame(runTickers);
+  return () => {
+    tickers.delete(fn);
+    if (tickers.size === 0 && tickerRaf) {
+      cancelAnimationFrame(tickerRaf);
+      tickerRaf = 0;
+    }
+  };
+};
+
+/* ------------------------------------------------------------------ */
 /* Shared sensor: ONE deviceorientation listener + ONE permission      */
 /* flow for every TiltCard on the page, ref-counted.                   */
 /* ------------------------------------------------------------------ */
+type SensorSubscriber = { onRotate: () => void; onReady: () => void };
+
 const sensor = {
   refs: 0,
   latest: null as Quat | null,
-  rotateListeners: new Set<() => void>(),
+  subscribers: new Set<SensorSubscriber>(),
   teardown: null as null | (() => void),
 };
 
@@ -94,11 +120,13 @@ function startSensor() {
 
   const onOrientation = (e: DeviceOrientationEvent) => {
     if (e.beta == null || e.gamma == null) return; // desktop / no sensor
+    const first = sensor.latest === null;
     sensor.latest = quatFromEuler(e.alpha ?? 0, e.beta, e.gamma);
+    if (first) sensor.subscribers.forEach((s) => s.onReady());
   };
 
   const onScreenRotate = () => {
-    sensor.rotateListeners.forEach((fn) => fn());
+    sensor.subscribers.forEach((s) => s.onRotate());
   };
 
   const attach = () => {
@@ -118,7 +146,7 @@ function startSensor() {
     );
   };
 
-  // Automatic permission: first tap anywhere asks, so the user never needs a button
+  // Automatic permission: first tap anywhere asks, so no button is needed
   async function onGesture() {
     try {
       const state = await DOE.requestPermission!();
@@ -151,11 +179,11 @@ function startSensor() {
   };
 }
 
-function subscribeSensor(onRotate: () => void) {
-  sensor.rotateListeners.add(onRotate);
+function subscribeSensor(sub: SensorSubscriber) {
+  sensor.subscribers.add(sub);
   if (++sensor.refs === 1) startSensor();
   return () => {
-    sensor.rotateListeners.delete(onRotate);
+    sensor.subscribers.delete(sub);
     if (--sensor.refs === 0) {
       sensor.teardown?.();
       sensor.teardown = null;
@@ -172,7 +200,6 @@ type TiltCardProps = {
   rotateY?: number;
   rotateZ?: number;
   perspective?: number;
-  thickness?: number;
   intensity?: number;
   disabled?: boolean;
   desktopInteractionOnly?: boolean;
@@ -184,6 +211,14 @@ type TiltCardProps = {
   'aria-label'?: string;
   cursorClass?: string;
   isInteractable?: boolean;
+
+  /* Visual extras: all OFF by default because they cost GPU time. */
+  shadow?: boolean; // blurred drop shadow under the card
+  shadowClass?: string; // shadow style used when `shadow` is on
+  groundGlow?: boolean; // soft glow on the "floor" under the card
+  glint?: boolean; // moving highlight sweep across the card
+  depthLayer?: boolean; // translucent backing slab that gives the card thickness
+  thickness?: number; // slab depth in px, used when `depthLayer` is on
 };
 
 export const TiltCard: React.FC<TiltCardProps> = ({
@@ -192,7 +227,6 @@ export const TiltCard: React.FC<TiltCardProps> = ({
   rotateY = 12,
   rotateZ = -20,
   perspective = 700,
-  thickness = 14,
   intensity = 9,
   disabled = false,
   desktopInteractionOnly = false,
@@ -204,10 +238,19 @@ export const TiltCard: React.FC<TiltCardProps> = ({
   'aria-label': ariaLabel,
   cursorClass,
   isInteractable = true,
+  shadow = false,
+  shadowClass = 'shadow-[0_12px_28px_rgba(0,177,237,0.24)]',
+  groundGlow = false,
+  glint = true,
+  depthLayer = true,
+  thickness = 14,
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<HTMLDivElement>(null);
   const glintRef = useRef<HTMLDivElement>(null);
+  const transitionRef = useRef('');
+
+  const showDepth = depthLayer && thickness > 0;
 
   const transformFor = useCallback(
     (nx: number, ny: number) =>
@@ -215,32 +258,42 @@ export const TiltCard: React.FC<TiltCardProps> = ({
     [perspective, rotateX, rotateY, rotateZ, intensity],
   );
 
-  // Pointer and sensor updates write CSS variables directly so React renders do not reset them.
+  // Only touch `transition` when it actually changes
+  const setTransition = useCallback((el: HTMLElement, value: string) => {
+    if (transitionRef.current === value) return;
+    transitionRef.current = value;
+    el.style.transition = value;
+  }, []);
+
+  // nx, ny in [-1, 1]; (0, 0) is the default pose.
+  // Writes the transform straight onto the element (a CSS variable would invalidate
+  // style on every descendant each frame, since custom properties inherit).
   const apply = useCallback(
     (nx: number, ny: number, transition: string) => {
       const tilt = tiltRef.current;
-      const glint = glintRef.current;
-      if (!tilt || !glint) return;
+      if (!tilt) return;
 
-      tilt.style.setProperty('--tilt-transition', transition);
-      tilt.style.setProperty('--tilt-transform', transformFor(nx, ny));
+      setTransition(tilt, transition);
+      tilt.style.transform = transformFor(nx, ny);
 
-      const mag = Math.min(1, Math.hypot(nx, ny));
-      // Compositor-only (transform + opacity): no repaint of the gradient per frame
-      glint.style.transform = `translateX(${-nx * 40 - ny * 20}%)`;
-      glint.style.opacity = String(0.15 + 0.85 * mag);
+      const g = glintRef.current;
+      if (g) {
+        const mag = Math.min(1, Math.hypot(nx, ny));
+        // Compositor-only (transform + opacity): no repaint per frame
+        g.style.transform = `translateX(${-nx * 40 - ny * 20}%)`;
+        g.style.opacity = String(0.15 + 0.85 * mag);
+      }
     },
-    [transformFor],
+    [transformFor, setTransition],
   );
 
   const reset = useCallback(() => {
     const tilt = tiltRef.current;
-    const glint = glintRef.current;
-    if (!tilt || !glint) return;
-    tilt.style.setProperty('--tilt-transition', 'transform 500ms ease-out');
-    tilt.style.setProperty('--tilt-transform', transformFor(0, 0));
-    glint.style.opacity = '0';
-  }, [transformFor]);
+    if (!tilt) return;
+    setTransition(tilt, 'transform 500ms ease-out');
+    tilt.style.transform = transformFor(0, 0);
+    if (glintRef.current) glintRef.current.style.opacity = '0';
+  }, [transformFor, setTransition]);
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isInteractable || disabled || e.pointerType !== 'mouse') return;
@@ -255,15 +308,14 @@ export const TiltCard: React.FC<TiltCardProps> = ({
 
   useEffect(() => {
     if (!disabled) return;
-    tiltRef.current?.style.setProperty(
-      '--tilt-transition',
-      'transform 300ms ease-out',
-    );
+    const tilt = tiltRef.current;
+    if (tilt) setTransition(tilt, 'transform 300ms ease-out');
     if (glintRef.current) glintRef.current.style.opacity = '0';
-  }, [disabled]);
+  }, [disabled, setTransition]);
 
-  // Gyroscope (quaternion pipeline). The rAF loop only runs while the card
-  // is on screen and the tab is visible; the sensor itself is shared.
+  // Gyroscope (quaternion pipeline). The shared ticker only runs this card's
+  // tick while the sensor is delivering data, the card is on screen, and the
+  // tab is visible.
   const gyroEnabled = isInteractable && !disabled && !desktopInteractionOnly;
 
   useEffect(() => {
@@ -275,18 +327,19 @@ export const TiltCard: React.FC<TiltCardProps> = ({
       !('DeviceOrientationEvent' in window)
     )
       return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
     let base: Quat | null = null; // neutral pose, slowly follows the sensor
-    let raf = 0;
     let lastT = 0;
     let sx = 0; // smoothed output
     let sy = 0;
     let wroteX = NaN; // last values written to the DOM
     let wroteY = NaN;
     let inView = false;
+    let ready = sensor.latest !== null;
+    let removeTicker: (() => void) | null = null;
 
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
       const latest = sensor.latest;
       if (!latest) return;
       if (!base) base = latest;
@@ -314,7 +367,7 @@ export const TiltCard: React.FC<TiltCardProps> = ({
       sx += (tx - sx) * k;
       sy += (ty - sy) * k;
 
-      // Skip the style writes (and the layout/composite work) when nothing changed
+      // Skip the style writes when nothing visibly changed
       if (
         Math.abs(sx - wroteX) < GYRO_EPSILON &&
         Math.abs(sy - wroteY) < GYRO_EPSILON
@@ -326,13 +379,13 @@ export const TiltCard: React.FC<TiltCardProps> = ({
     };
 
     const sync = () => {
-      const shouldRun = inView && !document.hidden;
-      if (shouldRun && !raf) {
+      const shouldRun = ready && inView && !document.hidden;
+      if (shouldRun && !removeTicker) {
         lastT = 0; // avoid a big dt after a pause
-        raf = requestAnimationFrame(tick);
-      } else if (!shouldRun && raf) {
-        cancelAnimationFrame(raf);
-        raf = 0;
+        removeTicker = addTicker(tick);
+      } else if (!shouldRun && removeTicker) {
+        removeTicker();
+        removeTicker = null;
       }
     };
 
@@ -343,13 +396,18 @@ export const TiltCard: React.FC<TiltCardProps> = ({
     observer.observe(root);
     document.addEventListener('visibilitychange', sync);
 
-    // Portrait <-> landscape: re-centre
-    const unsubscribe = subscribeSensor(() => {
-      base = sensor.latest;
+    const unsubscribe = subscribeSensor({
+      onRotate: () => {
+        base = sensor.latest; // portrait <-> landscape: re-centre
+      },
+      onReady: () => {
+        ready = true;
+        sync();
+      },
     });
 
     return () => {
-      if (raf) cancelAnimationFrame(raf);
+      removeTicker?.();
       observer.disconnect();
       document.removeEventListener('visibilitychange', sync);
       unsubscribe();
@@ -381,52 +439,52 @@ export const TiltCard: React.FC<TiltCardProps> = ({
       >
         <div
           ref={tiltRef}
-          className={`relative ${
-            desktopInteractionOnly
-              ? '[transform:var(--tilt-rest-transform)] [transition:none] lg:[transform:var(--tilt-transform)] lg:[transition:var(--tilt-transition)]'
-              : '[transform:var(--tilt-transform)] [transition:var(--tilt-transition)]'
-          }`}
+          className="relative"
           style={{
-            ['--tilt-rest-transform' as string]: rest,
-            ['--tilt-transform' as string]: rest,
-            transformStyle: 'preserve-3d',
+            transform: rest,
+            // preserve-3d is only needed for the depth slab (it forces 3D sorting)
+            transformStyle: showDepth ? 'preserve-3d' : 'flat',
           }}
         >
-          {thickness > 0 && (
+          {showDepth && (
             <div
               aria-hidden
               className="absolute -inset-2 rounded-[1.25rem] border border-white/30 bg-white/10"
               style={{ transform: `translateZ(-${thickness}px)` }}
             />
           )}
-          <div className="relative rounded-2xl shadow-[0_20px_50px_rgba(0,177,237,0.24)]">
+          <div className={`relative rounded-2xl ${shadow ? shadowClass : ''}`}>
             {children}
-            <div
-              aria-hidden
-              className={`pointer-events-none absolute inset-0 overflow-hidden rounded-2xl ${
-                desktopInteractionOnly ? 'hidden lg:block' : ''
-              }`}
-            >
+            {glint && (
               <div
-                ref={glintRef}
-                className="absolute inset-0"
-                style={{
-                  opacity: 0,
-                  background:
-                    'linear-gradient(115deg, transparent 32%, rgba(255,255,255,0.55) 50%, transparent 68%)',
-                  transition: 'opacity 300ms ease-out',
-                  willChange: 'transform, opacity',
-                }}
-              />
-            </div>
+                aria-hidden
+                className={`pointer-events-none absolute inset-0 overflow-hidden rounded-2xl ${
+                  desktopInteractionOnly ? 'hidden lg:block' : ''
+                }`}
+              >
+                <div
+                  ref={glintRef}
+                  className="absolute inset-0"
+                  style={{
+                    opacity: 0,
+                    background:
+                      'linear-gradient(115deg, transparent 32%, rgba(255,255,255,0.55) 50%, transparent 68%)',
+                    transition: 'opacity 300ms ease-out',
+                    willChange: 'transform, opacity',
+                  }}
+                />
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      <div
-        aria-hidden
-        className="pointer-events-none absolute bottom-3 left-1/2 h-10 w-64 -translate-x-1/2 rounded-[50%] bg-cyan-400/10 blur-2xl"
-      />
+      {groundGlow && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute bottom-3 left-1/2 h-10 w-64 -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(34,211,238,0.14),transparent)]"
+        />
+      )}
     </div>
   );
 };
