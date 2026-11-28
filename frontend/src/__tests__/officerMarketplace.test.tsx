@@ -75,7 +75,6 @@ describe('officer perk marketplace management', () => {
     );
     expect(await screen.findByText(/Created “ASTRA Official Hoodie”/)).toBeDefined();
 
-    // Navigate to member Perks Marketplace and verify the new perk + image appear
     const nav = screen.getByRole('navigation', { name: 'Portal' });
     fireEvent.click(within(nav).getByRole('link', { name: 'Perks Marketplace' }));
     await waitFor(() => expect(window.location.pathname).toBe('/marketplace'));
@@ -124,15 +123,17 @@ describe('officer perk marketplace management', () => {
     });
   });
 
-  it('edits, deactivates, and deletes a perk item', async () => {
+  it('edits, deactivates, and deletes a perk via the triple-dot menu', async () => {
     await signInAs(/^Officer/, '/officer/marketplace');
     await screen.findByText('ASTRA Official Dev Sticker Pack');
 
-    // Edit the sticker pack card
-    const stickerArticle = screen
-      .getByRole('heading', { level: 2, name: 'ASTRA Official Dev Sticker Pack' })
-      .closest('article')!;
-    fireEvent.click(within(stickerArticle).getByRole('button', { name: 'Edit' }));
+    // Open triple-dot menu and click Edit
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Actions for ASTRA Official Dev Sticker Pack',
+      })
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit perk' }));
 
     const editDialog = await screen.findByRole('dialog', { name: 'Edit perk' });
     fireEvent.change(within(editDialog).getByLabelText('Perk Name'), {
@@ -155,12 +156,15 @@ describe('officer perk marketplace management', () => {
     await screen.findByText('Campus Cafe Free Beverage');
     expect(screen.queryByText('ASTRA Holographic Stickers')).toBeNull();
 
-    // Return to Manage Perks and delete it
+    // Return to Manage Perks, open triple-dot menu, and delete it
     fireEvent.click(within(nav).getByRole('link', { name: 'Manage Perks' }));
     await waitFor(() => expect(window.location.pathname).toBe('/officer/marketplace'));
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Delete ASTRA Holographic Stickers' })
+      await screen.findByRole('button', {
+        name: 'Actions for ASTRA Holographic Stickers',
+      })
     );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete perk' }));
 
     const confirmDialog = await screen.findByRole('dialog', {
       name: 'Delete this perk?',
@@ -172,6 +176,56 @@ describe('officer perk marketplace management', () => {
     ).toBeDefined();
     expect(
       screen.queryByRole('heading', { level: 2, name: 'ASTRA Holographic Stickers' })
+    ).toBeNull();
+  });
+
+  it('supports mass selecting perks to bulk deactivate and bulk delete', async () => {
+    await signInAs(/^Officer/, '/officer/marketplace');
+    await screen.findByText('ASTRA Official Dev Sticker Pack');
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select ASTRA Official Dev Sticker Pack' })
+    );
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Campus Cafe Free Beverage' })
+    );
+
+    const bulkBar = await screen.findByRole('region', { name: 'Bulk perk actions' });
+    expect(within(bulkBar).getByText('2 selected')).toBeDefined();
+
+    // Bulk deactivate
+    fireEvent.click(
+      within(bulkBar).getByRole('button', { name: 'Deactivate selected' })
+    );
+    expect(await screen.findByText('Deactivated 2 perks.')).toBeDefined();
+
+    // Re-select both and bulk delete
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select ASTRA Official Dev Sticker Pack' })
+    );
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Campus Cafe Free Beverage' })
+    );
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Bulk perk actions' })).getByRole(
+        'button',
+        { name: 'Delete selected (2)' }
+      )
+    );
+
+    const confirmDialog = await screen.findByRole('dialog', {
+      name: 'Delete 2 perks?',
+    });
+    fireEvent.click(
+      within(confirmDialog).getByRole('button', { name: 'Delete 2 Perks' })
+    );
+
+    expect(await screen.findByText('Deleted 2 perks.')).toBeDefined();
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'ASTRA Official Dev Sticker Pack' })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'Campus Cafe Free Beverage' })
     ).toBeNull();
   });
 });

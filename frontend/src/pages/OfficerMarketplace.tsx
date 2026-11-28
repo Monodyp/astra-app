@@ -1,5 +1,15 @@
-import React, { useId, useState } from 'react';
-import { ChevronDown, ImagePlus, Trash2, Upload } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  MoreVertical,
+  Pencil,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { PageHeading } from '../components/portal/PageHeading.js';
 import { Panel } from '../components/portal/Panel.js';
 import { Modal } from '../components/portal/Modal.js';
@@ -19,7 +29,6 @@ import {
   type PerkCategory,
   type PerkUpsertInput,
 } from '../data/index.js';
-import { MerchantBadge } from '../features/rewards/MerchantBadge.js';
 import { errorMessage } from '../lib/format.js';
 import { isSafePerkImageUrl, readPerkImageFile } from '../lib/perkImage.js';
 import { useResource } from '../lib/useResource.js';
@@ -28,10 +37,43 @@ const loadManagedPerks = () => portalData.listManagedPerks();
 const CATEGORY_ORDER = Object.keys(PERK_CATEGORY_LABELS) as PerkCategory[];
 
 const fieldClass =
-  'w-full border border-astra-white/15 bg-black/50 px-4 text-base text-astra-white md:text-sm placeholder:text-astra-gray/70 focus:border-astra-primary-light focus:outline-none disabled:opacity-60';
+  'w-full border border-astra-white/15 bg-black/50 px-3.5 text-base text-astra-white md:text-sm placeholder:text-astra-gray/70 focus:border-astra-primary-light focus:outline-none disabled:opacity-60';
 
 const dangerOutlineButton =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-red-400/50 px-5 py-2 text-sm font-bold text-red-200 transition-colors hover:bg-red-950/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300 disabled:opacity-50';
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-red-400/50 px-4 py-1.5 text-xs font-bold text-red-200 transition-colors hover:bg-red-950/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300 disabled:opacity-50';
+
+const compactSecondaryButton =
+  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-astra-primary-light/70 px-4 py-1.5 text-xs font-bold text-astra-primary-light transition-colors hover:bg-astra-primary-light/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-astra-white disabled:opacity-50';
+
+const AstraCheckbox: React.FC<{
+  id?: string;
+  checked: boolean;
+  disabled?: boolean;
+  ariaLabel?: string;
+  onChange: (checked: boolean) => void;
+}> = ({ id, checked, disabled, ariaLabel, onChange }) => (
+  <span className="relative inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+    <input
+      id={id}
+      type="checkbox"
+      checked={checked}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      onChange={(event) => onChange(event.target.checked)}
+      className="peer absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+    />
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none flex h-[18px] w-[18px] items-center justify-center border transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-astra-primary-light peer-disabled:opacity-50 ${
+        checked
+          ? 'border-astra-primary-light bg-astra-primary-light text-astra-black shadow-[0_0_10px_rgba(0,177,237,0.35)]'
+          : 'border-astra-primary-dark bg-black/70 text-transparent hover:border-astra-primary-light/70'
+      }`}
+    >
+      <Check className="h-3.5 w-3.5" strokeWidth={3} />
+    </span>
+  </span>
+);
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
@@ -180,7 +222,10 @@ function validateAndBuildPayload(
   };
 }
 
-function toUpsertFromManaged(perk: ManagedPerk, overrides: Partial<PerkUpsertInput> = {}): PerkUpsertInput {
+function toUpsertFromManaged(
+  perk: ManagedPerk,
+  overrides: Partial<PerkUpsertInput> = {}
+): PerkUpsertInput {
   return {
     name: perk.name,
     partner: perk.partner,
@@ -203,6 +248,115 @@ function toUpsertFromManaged(perk: ManagedPerk, overrides: Partial<PerkUpsertInp
     ...overrides,
   };
 }
+
+const PerkItemMenu: React.FC<{
+  perk: ManagedPerk;
+  open: boolean;
+  disabled: boolean;
+  onToggleOpen: () => void;
+  onClose: () => void;
+  onEdit: () => void;
+  onToggleActive: () => void;
+  onDelete: () => void;
+}> = ({
+  perk,
+  open,
+  disabled,
+  onToggleOpen,
+  onClose,
+  onEdit,
+  onToggleActive,
+  onDelete,
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        onClose();
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-label={`Actions for ${perk.name}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={onToggleOpen}
+        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-transparent text-astra-gray transition-colors hover:border-astra-primary-dark hover:bg-astra-white/5 hover:text-astra-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-astra-primary-light disabled:opacity-50"
+      >
+        <MoreVertical className="h-4 w-4" aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label={`${perk.name} options`}
+          className="absolute right-0 top-full z-30 mt-1 w-44 border border-astra-primary-dark bg-[#070c12] py-1 shadow-xl"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              onEdit();
+            }}
+            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-astra-white transition-colors hover:bg-astra-primary-dark/40"
+          >
+            <Pencil className="h-3.5 w-3.5 text-astra-primary-light" aria-hidden="true" />
+            Edit perk
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              onToggleActive();
+            }}
+            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-astra-white transition-colors hover:bg-astra-primary-dark/40"
+          >
+            {perk.isActive ? (
+              <EyeOff className="h-3.5 w-3.5 text-astra-gray" aria-hidden="true" />
+            ) : (
+              <Eye className="h-3.5 w-3.5 text-astra-primary-light" aria-hidden="true" />
+            )}
+            {perk.isActive ? 'Deactivate' : 'Activate'}
+          </button>
+          <div className="my-1 border-t border-astra-white/10" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              onDelete();
+            }}
+            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-red-300 transition-colors hover:bg-red-950/50"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Delete perk
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const PerkFormModal: React.FC<{
   editing: ManagedPerk | null;
@@ -272,7 +426,7 @@ const PerkFormModal: React.FC<{
       label={editing ? 'Edit perk' : 'Add new perk'}
       onClose={onClose}
       busy={saving || imageBusy}
-      className="max-w-2xl"
+      className="max-w-xl"
     >
       <div className="border-b border-astra-primary-dark/60 pb-3">
         <p className="text-[10px] font-bold uppercase tracking-wide text-astra-primary-light">
@@ -283,7 +437,7 @@ const PerkFormModal: React.FC<{
         </h2>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor={nameId} className="block text-sm font-bold">
@@ -295,7 +449,7 @@ const PerkFormModal: React.FC<{
               disabled={saving}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="e.g. ASTRA Official Hoodie"
-              className={`${fieldClass} mt-2 h-11`}
+              className={`${fieldClass} mt-1.5 h-11`}
             />
           </div>
           <div>
@@ -308,17 +462,17 @@ const PerkFormModal: React.FC<{
               disabled={saving}
               onChange={(e) => setForm({ ...form, partner: e.target.value })}
               placeholder="e.g. Campus Cafe"
-              className={`${fieldClass} mt-2 h-11`}
+              className={`${fieldClass} mt-1.5 h-11`}
             />
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor={costId} className="block text-sm font-bold">
               Price (PTS)
             </label>
-            <div className="relative mt-2">
+            <div className="relative mt-1.5">
               <input
                 id={costId}
                 type="number"
@@ -329,9 +483,9 @@ const PerkFormModal: React.FC<{
                 value={form.cost}
                 disabled={saving}
                 onChange={(e) => setForm({ ...form, cost: e.target.value })}
-                className={`${fieldClass} h-11 pr-14`}
+                className={`${fieldClass} h-11 pr-12`}
               />
-              <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-[10px] font-medium text-astra-primary-light">
+              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[10px] font-medium text-astra-primary-light">
                 PTS
               </span>
             </div>
@@ -341,7 +495,7 @@ const PerkFormModal: React.FC<{
             <label htmlFor={categoryId} className="block text-sm font-bold">
               Category
             </label>
-            <div className="relative mt-2">
+            <div className="relative mt-1.5">
               <select
                 id={categoryId}
                 value={form.category}
@@ -349,7 +503,7 @@ const PerkFormModal: React.FC<{
                 onChange={(e) =>
                   setForm({ ...form, category: e.target.value as PerkCategory })
                 }
-                className={`${fieldClass} h-11 appearance-none pr-10`}
+                className={`${fieldClass} h-11 appearance-none pr-9`}
               >
                 {CATEGORY_ORDER.map((category) => (
                   <option key={category} value={category}>
@@ -358,14 +512,12 @@ const PerkFormModal: React.FC<{
                 ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-astra-primary-light"
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-astra-primary-light"
                 aria-hidden="true"
               />
             </div>
           </div>
-        </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <div className="flex items-center justify-between gap-2">
               <label htmlFor={stockId} className="block text-sm font-bold">
@@ -373,17 +525,15 @@ const PerkFormModal: React.FC<{
               </label>
               <label
                 htmlFor={unlimitedId}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-astra-gray"
+                className="inline-flex cursor-pointer items-center gap-2 text-xs text-astra-gray hover:text-astra-white"
               >
-                <input
+                <AstraCheckbox
                   id={unlimitedId}
-                  type="checkbox"
                   checked={form.unlimitedStock}
                   disabled={saving}
-                  onChange={(e) =>
-                    setForm({ ...form, unlimitedStock: e.target.checked })
+                  onChange={(checked) =>
+                    setForm({ ...form, unlimitedStock: checked })
                   }
-                  className="h-4 w-4 accent-[#00b1ed]"
                 />
                 Unlimited
               </label>
@@ -399,50 +549,16 @@ const PerkFormModal: React.FC<{
               placeholder={form.unlimitedStock ? 'Unlimited' : '0'}
               disabled={saving || form.unlimitedStock}
               onChange={(e) => setForm({ ...form, stock: e.target.value })}
-              className={`${fieldClass} mt-2 h-11`}
-            />
-          </div>
-
-          <div>
-            <label htmlFor={claimLimitId} className="block text-sm font-bold">
-              Claim Limit
-            </label>
-            <input
-              id={claimLimitId}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={100}
-              step={1}
-              value={form.claimLimit}
-              disabled={saving}
-              onChange={(e) => setForm({ ...form, claimLimit: e.target.value })}
-              className={`${fieldClass} mt-2 h-11`}
-            />
-          </div>
-
-          <div>
-            <label htmlFor={validityId} className="block text-sm font-bold">
-              Validity (days)
-            </label>
-            <input
-              id={validityId}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={3650}
-              step={1}
-              value={form.validityDays}
-              disabled={saving}
-              onChange={(e) => setForm({ ...form, validityDays: e.target.value })}
-              className={`${fieldClass} mt-2 h-11`}
+              className={`${fieldClass} mt-1.5 h-11`}
             />
           </div>
         </div>
 
-        <fieldset className="space-y-3 border border-astra-primary-dark/80 bg-black/30 p-4">
-          <legend className="px-1 text-sm font-bold">Perk Image</legend>
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+        <fieldset className="space-y-3 border border-astra-primary-dark/70 bg-black/30 p-3.5">
+          <legend className="px-1 text-xs font-bold uppercase tracking-wide text-astra-gray">
+            Perk Image
+          </legend>
+          <div className="grid gap-2.5 sm:grid-cols-[1fr_auto] sm:items-end">
             <div>
               <label htmlFor={imageUrlId} className="block text-xs text-astra-gray">
                 Image URL (or upload a file)
@@ -454,16 +570,16 @@ const PerkFormModal: React.FC<{
                 disabled={saving || imageBusy}
                 onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
                 placeholder="https://example.com/perk-image.png"
-                className={`${fieldClass} mt-1.5 h-11`}
+                className={`${fieldClass} mt-1 h-10`}
               />
             </div>
 
             <div className="flex flex-wrap gap-2">
               <label
                 htmlFor={imageFileId}
-                className={`${secondaryButton} cursor-pointer px-4`}
+                className={`${compactSecondaryButton} cursor-pointer`}
               >
-                <Upload className="h-4 w-4" aria-hidden="true" />
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 {imageBusy ? 'Processing…' : 'Upload Image'}
               </label>
               <input
@@ -481,82 +597,27 @@ const PerkFormModal: React.FC<{
                   disabled={saving || imageBusy}
                   className={dangerOutlineButton}
                 >
-                  Remove Image
+                  Remove
                 </button>
               )}
             </div>
           </div>
 
           {previewSrc ? (
-            <div className="overflow-hidden border border-astra-primary-dark/80 bg-[#0c2633]/50">
+            <div className="overflow-hidden border border-astra-primary-dark/70 bg-[#0c2633]/50">
               <img
                 src={previewSrc}
                 alt={form.name.trim() || 'Perk preview'}
-                className="aspect-[16/9] max-h-48 w-full object-cover"
+                className="aspect-[16/9] max-h-40 w-full object-cover"
               />
             </div>
           ) : (
             <p className="flex items-center gap-2 text-xs text-astra-gray">
-              <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Optional. PNG, JPG, WebP, or GIF up to 5 MB (compressed automatically).
+              <ImagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Optional. PNG, JPG, WebP, or GIF up to 5 MB.
             </p>
           )}
         </fieldset>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor={headlineId} className="block text-sm font-bold">
-              Card Headline
-            </label>
-            <input
-              id={headlineId}
-              value={form.headline}
-              disabled={saving}
-              onChange={(e) => setForm({ ...form, headline: e.target.value })}
-              placeholder="Defaults to perk name"
-              className={`${fieldClass} mt-2 h-11`}
-            />
-          </div>
-          <div>
-            <label htmlFor={sublineId} className="block text-sm font-bold">
-              Card Subline
-            </label>
-            <input
-              id={sublineId}
-              value={form.subline}
-              disabled={saving}
-              onChange={(e) => setForm({ ...form, subline: e.target.value })}
-              placeholder="Short promo subtitle"
-              className={`${fieldClass} mt-2 h-11`}
-            />
-          </div>
-          <div>
-            <label htmlFor={eyebrowId} className="block text-sm font-bold">
-              Eyebrow Label
-            </label>
-            <input
-              id={eyebrowId}
-              value={form.eyebrow}
-              disabled={saving}
-              onChange={(e) => setForm({ ...form, eyebrow: e.target.value })}
-              placeholder="Defaults to partner name"
-              className={`${fieldClass} mt-2 h-11`}
-            />
-          </div>
-          <div>
-            <label htmlFor={bannerLabelId} className="block text-sm font-bold">
-              Banner Label
-            </label>
-            <input
-              id={bannerLabelId}
-              value={form.bannerLabel}
-              disabled={saving}
-              onChange={(e) => setForm({ ...form, bannerLabel: e.target.value })}
-              placeholder="e.g. 10% OFF"
-              className={`${fieldClass} mt-2 h-11`}
-            />
-          </div>
-        </div>
 
         <div>
           <label htmlFor={descriptionId} className="block text-sm font-bold">
@@ -569,7 +630,7 @@ const PerkFormModal: React.FC<{
             disabled={saving}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             placeholder="Brief description shown on the marketplace card"
-            className={`${fieldClass} mt-2 py-2.5`}
+            className={`${fieldClass} mt-1.5 py-2`}
           />
         </div>
 
@@ -579,70 +640,159 @@ const PerkFormModal: React.FC<{
           </label>
           <textarea
             id={instructionsId}
-            rows={3}
+            rows={2}
             value={form.instructions}
             disabled={saving}
             onChange={(e) => setForm({ ...form, instructions: e.target.value })}
             placeholder="One instruction per line (shown on claimed vouchers)"
-            className={`${fieldClass} mt-2 py-2.5`}
+            className={`${fieldClass} mt-1.5 py-2`}
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor={fromId} className="block text-sm font-bold">
-              Available From (optional)
-            </label>
-            <input
-              id={fromId}
-              type="date"
-              value={form.availableFrom}
-              disabled={saving}
-              onChange={(e) => setForm({ ...form, availableFrom: e.target.value })}
-              className={`${fieldClass} mt-2 h-11`}
-            />
+        <details className="border border-astra-white/10 bg-black/25 px-3.5 py-2.5">
+          <summary className="cursor-pointer select-none text-xs font-bold uppercase tracking-wide text-astra-primary-light">
+            Card Copy, Limits &amp; Schedule (Optional)
+          </summary>
+          <div className="mt-3 space-y-3 border-t border-astra-white/10 pt-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor={claimLimitId} className="block text-xs font-bold">
+                  Claim Limit per Member
+                </label>
+                <input
+                  id={claimLimitId}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={form.claimLimit}
+                  disabled={saving}
+                  onChange={(e) => setForm({ ...form, claimLimit: e.target.value })}
+                  className={`${fieldClass} mt-1 h-10`}
+                />
+              </div>
+              <div>
+                <label htmlFor={validityId} className="block text-xs font-bold">
+                  Voucher Validity (days)
+                </label>
+                <input
+                  id={validityId}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={3650}
+                  step={1}
+                  value={form.validityDays}
+                  disabled={saving}
+                  onChange={(e) => setForm({ ...form, validityDays: e.target.value })}
+                  className={`${fieldClass} mt-1 h-10`}
+                />
+              </div>
+              <div>
+                <label htmlFor={headlineId} className="block text-xs font-bold">
+                  Card Headline
+                </label>
+                <input
+                  id={headlineId}
+                  value={form.headline}
+                  disabled={saving}
+                  onChange={(e) => setForm({ ...form, headline: e.target.value })}
+                  placeholder="Defaults to perk name"
+                  className={`${fieldClass} mt-1 h-10`}
+                />
+              </div>
+              <div>
+                <label htmlFor={sublineId} className="block text-xs font-bold">
+                  Card Subline
+                </label>
+                <input
+                  id={sublineId}
+                  value={form.subline}
+                  disabled={saving}
+                  onChange={(e) => setForm({ ...form, subline: e.target.value })}
+                  placeholder="Short promo subtitle"
+                  className={`${fieldClass} mt-1 h-10`}
+                />
+              </div>
+              <div>
+                <label htmlFor={eyebrowId} className="block text-xs font-bold">
+                  Eyebrow Label
+                </label>
+                <input
+                  id={eyebrowId}
+                  value={form.eyebrow}
+                  disabled={saving}
+                  onChange={(e) => setForm({ ...form, eyebrow: e.target.value })}
+                  placeholder="Defaults to partner name"
+                  className={`${fieldClass} mt-1 h-10`}
+                />
+              </div>
+              <div>
+                <label htmlFor={bannerLabelId} className="block text-xs font-bold">
+                  Banner Label
+                </label>
+                <input
+                  id={bannerLabelId}
+                  value={form.bannerLabel}
+                  disabled={saving}
+                  onChange={(e) => setForm({ ...form, bannerLabel: e.target.value })}
+                  placeholder="e.g. 10% OFF"
+                  className={`${fieldClass} mt-1 h-10`}
+                />
+              </div>
+              <div>
+                <label htmlFor={fromId} className="block text-xs font-bold">
+                  Available From
+                </label>
+                <input
+                  id={fromId}
+                  type="date"
+                  value={form.availableFrom}
+                  disabled={saving}
+                  onChange={(e) => setForm({ ...form, availableFrom: e.target.value })}
+                  className={`${fieldClass} mt-1 h-10`}
+                />
+              </div>
+              <div>
+                <label htmlFor={untilId} className="block text-xs font-bold">
+                  Available Until
+                </label>
+                <input
+                  id={untilId}
+                  type="date"
+                  value={form.availableUntil}
+                  disabled={saving}
+                  onChange={(e) => setForm({ ...form, availableUntil: e.target.value })}
+                  className={`${fieldClass} mt-1 h-10`}
+                />
+              </div>
+            </div>
           </div>
-          <div>
-            <label htmlFor={untilId} className="block text-sm font-bold">
-              Available Until (optional)
-            </label>
-            <input
-              id={untilId}
-              type="date"
-              value={form.availableUntil}
-              disabled={saving}
-              onChange={(e) => setForm({ ...form, availableUntil: e.target.value })}
-              className={`${fieldClass} mt-2 h-11`}
-            />
-          </div>
-        </div>
+        </details>
 
-        <div className="flex flex-wrap gap-6 border-t border-astra-white/10 pt-4">
+        <div className="flex flex-wrap gap-6 pt-1">
           <label
             htmlFor={activeId}
-            className="inline-flex cursor-pointer items-center gap-2 text-sm font-bold"
+            className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-bold"
           >
-            <input
+            <AstraCheckbox
               id={activeId}
-              type="checkbox"
               checked={form.isActive}
               disabled={saving}
-              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-              className="h-4 w-4 accent-[#00b1ed]"
+              onChange={(checked) => setForm({ ...form, isActive: checked })}
             />
             Active (visible in marketplace)
           </label>
           <label
             htmlFor={featuredId}
-            className="inline-flex cursor-pointer items-center gap-2 text-sm font-bold"
+            className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-bold"
           >
-            <input
+            <AstraCheckbox
               id={featuredId}
-              type="checkbox"
               checked={form.featured}
               disabled={saving}
-              onChange={(e) => setForm({ ...form, featured: e.target.checked })}
-              className="h-4 w-4 accent-[#00b1ed]"
+              onChange={(checked) => setForm({ ...form, featured: checked })}
             />
             Featured perk
           </label>
@@ -657,7 +807,7 @@ const PerkFormModal: React.FC<{
           </p>
         )}
 
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-col gap-3 pt-1 sm:flex-row">
           <button
             type="submit"
             className={primaryButton}
@@ -689,14 +839,18 @@ export const OfficerMarketplace: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState<'all' | PerkCategory>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ManagedPerk | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const [deleting, setDeleting] = useState<ManagedPerk | null>(null);
+  const [deleteTargets, setDeleteTargets] = useState<ManagedPerk[]>([]);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; message: string } | null>(null);
 
@@ -714,9 +868,6 @@ export const OfficerMarketplace: React.FC = () => {
 
   const perks = perksResource.data;
   const activeCount = perks.filter((p) => p.isActive).length;
-  const unavailableCount = perks.filter(
-    (p) => !p.isActive || (p.stock !== null && p.stock <= 0)
-  ).length;
 
   const needle = search.trim().toLowerCase();
   const filtered = perks.filter((perk) => {
@@ -729,6 +880,36 @@ export const OfficerMarketplace: React.FC = () => {
       perk.partner.toLowerCase().includes(needle)
     );
   });
+
+  const existingIds = new Set(perks.map((p) => p.id));
+  const selectedPerks = perks.filter((p) => selectedIds.has(p.id) && existingIds.has(p.id));
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((p) => selectedIds.has(p.id));
+
+  function toggleSelect(perkId: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(perkId)) next.delete(perkId);
+      else next.add(perkId);
+      return next;
+    });
+  }
+
+  function toggleSelectAllFiltered() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        filtered.forEach((p) => next.delete(p.id));
+      } else {
+        filtered.forEach((p) => next.add(p.id));
+      }
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set());
+  }
 
   function openCreate() {
     setEditing(null);
@@ -789,15 +970,55 @@ export const OfficerMarketplace: React.FC = () => {
     }
   }
 
+  async function handleBulkSetActive(isActive: boolean) {
+    if (selectedPerks.length === 0) return;
+    setBulkBusy(true);
+    setFeedback(null);
+    try {
+      const updatedList = await Promise.all(
+        selectedPerks.map((perk) =>
+          portalData.updatePerk(perk.id, toUpsertFromManaged(perk, { isActive }))
+        )
+      );
+      const updatedById = new Map(updatedList.map((item) => [item.id, item]));
+      perksResource.setData(
+        perks.map((item) => updatedById.get(item.id) ?? item)
+      );
+      setFeedback({
+        kind: 'ok',
+        message: `${isActive ? 'Activated' : 'Deactivated'} ${updatedList.length} ${
+          updatedList.length === 1 ? 'perk' : 'perks'
+        }.`,
+      });
+      clearSelection();
+    } catch (caught) {
+      setFeedback({ kind: 'err', message: errorMessage(caught) });
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   async function handleConfirmDelete() {
-    if (!deleting) return;
+    if (deleteTargets.length === 0) return;
     setDeleteBusy(true);
     setFeedback(null);
     try {
-      await portalData.deletePerk(deleting.id);
-      perksResource.setData(perks.filter((item) => item.id !== deleting.id));
-      setFeedback({ kind: 'ok', message: `Deleted “${deleting.name}”.` });
-      setDeleting(null);
+      const removedIds = new Set(deleteTargets.map((item) => item.id));
+      await Promise.all(deleteTargets.map((item) => portalData.deletePerk(item.id)));
+      perksResource.setData(perks.filter((item) => !removedIds.has(item.id)));
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        removedIds.forEach((id) => next.delete(id));
+        return next;
+      });
+      setFeedback({
+        kind: 'ok',
+        message:
+          deleteTargets.length === 1
+            ? `Deleted “${deleteTargets[0].name}”.`
+            : `Deleted ${deleteTargets.length} perks.`,
+      });
+      setDeleteTargets([]);
     } catch (caught) {
       setFeedback({ kind: 'err', message: errorMessage(caught) });
     } finally {
@@ -805,12 +1026,17 @@ export const OfficerMarketplace: React.FC = () => {
     }
   }
 
+  const deleteModalTitle =
+    deleteTargets.length > 1
+      ? `Delete ${deleteTargets.length} perks?`
+      : 'Delete this perk?';
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeading
         eyebrow="06 / Officer Console"
         title="Manage Perks"
-        description="Create, edit, publish, or remove perk items in the member marketplace."
+        description={`${perks.length} total · ${activeCount} active in marketplace`}
         aside={
           <button type="button" className={primaryButton} onClick={openCreate}>
             Add New Perk
@@ -818,91 +1044,131 @@ export const OfficerMarketplace: React.FC = () => {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="border border-astra-primary-dark bg-black/40 px-5 py-4">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-astra-gray">
-            Total Perks
-          </p>
-          <p className="mt-1 text-2xl font-bold">{perks.length}</p>
-        </div>
-        <div className="border border-astra-primary-dark bg-black/40 px-5 py-4">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-astra-gray">
-            Active in Marketplace
-          </p>
-          <p className="mt-1 text-2xl font-bold text-astra-primary-light">
-            {activeCount}
-          </p>
-        </div>
-        <div className="border border-astra-primary-dark bg-black/40 px-5 py-4">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-astra-gray">
-            Inactive or Sold Out
-          </p>
-          <p className="mt-1 text-2xl font-bold">{unavailableCount}</p>
-        </div>
-      </div>
-
       {feedback && (
         <p
           role={feedback.kind === 'ok' ? 'status' : 'alert'}
           className={
             feedback.kind === 'ok'
-              ? 'border border-[#4ade80]/40 bg-[#123524]/60 px-5 py-3 text-sm'
-              : 'border border-red-400/40 bg-red-950/30 px-5 py-3 text-sm text-red-200'
+              ? 'border border-[#4ade80]/40 bg-[#123524]/60 px-4 py-3 text-sm'
+              : 'border border-red-400/40 bg-red-950/30 px-4 py-3 text-sm text-red-200'
           }
         >
           {feedback.message}
         </p>
       )}
 
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      {/* Single compact toolbar */}
+      <div className="flex flex-col gap-3 border-b border-astra-primary-dark/60 pb-4 md:flex-row md:items-center">
         <input
           type="search"
           aria-label="Search perks"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search perks by name or partner…"
-          className={`${fieldClass} h-11 md:max-w-sm`}
+          placeholder="Search perks or partners…"
+          className={`${fieldClass} h-10 md:max-w-xs`}
         />
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Status filter">
-          {(['all', 'active', 'inactive'] as StatusFilter[]).map((status) => (
-            <button
-              key={status}
-              type="button"
-              aria-pressed={statusFilter === status}
-              onClick={() => setStatusFilter(status)}
-              className={`min-h-11 border px-4 text-xs font-bold uppercase tracking-wide transition-colors ${
-                statusFilter === status
-                  ? 'border-astra-primary-light bg-[#0f2a3a] text-astra-primary-light'
-                  : 'border-astra-primary-dark bg-black/40 text-astra-gray hover:text-astra-white'
-              }`}
+
+        <div className="flex flex-wrap items-center gap-2 md:ml-auto">
+          <div className="relative">
+            <select
+              aria-label="Filter by category"
+              value={categoryFilter}
+              onChange={(e) =>
+                setCategoryFilter(e.target.value as 'all' | PerkCategory)
+              }
+              className={`${fieldClass} h-10 w-auto appearance-none pr-9`}
             >
-              {status === 'all' ? 'All Statuses' : status}
-            </button>
-          ))}
+              <option value="all">All Categories</option>
+              {CATEGORY_ORDER.map((category) => (
+                <option key={category} value={category}>
+                  {PERK_CATEGORY_LABELS[category]}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-astra-primary-light"
+              aria-hidden="true"
+            />
+          </div>
+
+          <div className="relative">
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+              className={`${fieldClass} h-10 w-auto appearance-none pr-9`}
+            >
+              <option value="all">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-astra-primary-light"
+              aria-hidden="true"
+            />
+          </div>
+
+          {filtered.length > 0 && (
+            <label className="inline-flex h-10 cursor-pointer items-center gap-2.5 border border-astra-primary-dark/80 bg-black/50 px-3.5 text-xs font-bold text-astra-gray transition-colors hover:border-astra-primary-light hover:text-astra-white">
+              <AstraCheckbox
+                checked={allFilteredSelected}
+                onChange={toggleSelectAllFiltered}
+              />
+              Select all
+            </label>
+          )}
         </div>
       </div>
 
-      <div
-        role="group"
-        aria-label="Perk categories"
-        className="flex gap-1 overflow-x-auto border-b border-astra-primary-dark [scrollbar-width:none]"
-      >
-        {(['all', ...CATEGORY_ORDER] as Array<'all' | PerkCategory>).map((item) => (
-          <button
-            key={item}
-            type="button"
-            aria-pressed={categoryFilter === item}
-            onClick={() => setCategoryFilter(item)}
-            className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-bold transition-colors ${
-              categoryFilter === item
-                ? 'border-astra-primary-light text-astra-primary-light'
-                : 'border-transparent text-astra-gray hover:text-astra-white'
-            }`}
-          >
-            {item === 'all' ? 'All Perks' : PERK_CATEGORY_LABELS[item]}
-          </button>
-        ))}
-      </div>
+      {/* Contextual bulk action bar */}
+      {selectedPerks.length > 0 && (
+        <div
+          role="region"
+          aria-label="Bulk perk actions"
+          className="flex flex-wrap items-center justify-between gap-3 border border-astra-primary-light/60 bg-[#0f2a3a]/80 px-4 py-3"
+        >
+          <div className="flex items-center gap-3 text-sm">
+            <span className="font-bold text-astra-white">
+              {selectedPerks.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={clearSelection}
+              disabled={bulkBusy}
+              className="text-xs text-astra-gray underline underline-offset-2 hover:text-astra-white"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={compactSecondaryButton}
+              disabled={bulkBusy}
+              onClick={() => void handleBulkSetActive(true)}
+            >
+              Activate selected
+            </button>
+            <button
+              type="button"
+              className={compactSecondaryButton}
+              disabled={bulkBusy}
+              onClick={() => void handleBulkSetActive(false)}
+            >
+              Deactivate selected
+            </button>
+            <button
+              type="button"
+              className={dangerOutlineButton}
+              disabled={bulkBusy}
+              onClick={() => setDeleteTargets(selectedPerks)}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Delete selected ({selectedPerks.length})
+            </button>
+          </div>
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <EmptyState
@@ -914,114 +1180,99 @@ export const OfficerMarketplace: React.FC = () => {
           </button>
         </EmptyState>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((perk) => (
-            <Panel key={perk.id} as="article" className="flex flex-col gap-4 p-6">
-              <div className="flex items-start justify-between gap-2">
-                <MerchantBadge name={perk.partner} />
-                <div className="flex flex-wrap justify-end gap-1.5">
-                  <span
-                    className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase ${
-                      perk.isActive
-                        ? 'bg-[#0f2a3a] text-astra-primary-light'
-                        : 'bg-astra-white/10 text-astra-gray'
-                    }`}
-                  >
-                    {perk.isActive ? 'Active' : 'Inactive'}
-                  </span>
-                  {perk.featured && (
-                    <span className="rounded-full border border-astra-primary-dark px-3 py-1 text-[10px] font-bold uppercase text-astra-primary-light">
-                      Featured
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((perk) => {
+            const selected = selectedIds.has(perk.id);
+            return (
+              <Panel
+                key={perk.id}
+                as="article"
+                className={`flex flex-col gap-3 p-5 transition-colors ${
+                  selected
+                    ? 'border-astra-primary-light ring-1 ring-astra-primary-light/50'
+                    : ''
+                }`}
+              >
+                {/* Top row: selection checkbox + status + triple-dot menu */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <AstraCheckbox
+                      ariaLabel={`Select ${perk.name}`}
+                      checked={selected}
+                      disabled={bulkBusy}
+                      onChange={() => toggleSelect(perk.id)}
+                    />
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                        perk.isActive
+                          ? 'bg-[#0f2a3a] text-astra-primary-light'
+                          : 'bg-astra-white/10 text-astra-gray'
+                      }`}
+                    >
+                      {perk.isActive ? 'Active' : 'Inactive'}
                     </span>
-                  )}
-                </div>
-              </div>
+                    {perk.featured && (
+                      <span className="rounded-full bg-[#0f2a3a] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-astra-primary-light">
+                        Featured
+                      </span>
+                    )}
+                  </div>
 
-              {perk.imageUrl && (
-                <div className="overflow-hidden border border-astra-primary-dark/80 bg-[#0c2633]/60">
-                  <img
-                    src={perk.imageUrl}
-                    alt={perk.name}
-                    className="aspect-[16/9] w-full object-cover"
+                  <PerkItemMenu
+                    perk={perk}
+                    open={openMenuId === perk.id}
+                    disabled={busyId === perk.id || bulkBusy}
+                    onToggleOpen={() =>
+                      setOpenMenuId((current) =>
+                        current === perk.id ? null : perk.id
+                      )
+                    }
+                    onClose={() => setOpenMenuId(null)}
+                    onEdit={() => openEdit(perk)}
+                    onToggleActive={() => void handleToggleActive(perk)}
+                    onDelete={() => setDeleteTargets([perk])}
                   />
                 </div>
-              )}
 
-              <div className="border border-astra-primary-dark/80 bg-[#0c2633]/60 px-4 py-4">
-                <p className="text-lg font-bold">{perk.headline}</p>
-                {perk.subline && (
-                  <p className="mt-1 text-xs text-astra-gray">{perk.subline}</p>
+                {perk.imageUrl && (
+                  <div className="overflow-hidden border border-astra-primary-dark/70 bg-[#0c2633]/50">
+                    <img
+                      src={perk.imageUrl}
+                      alt={perk.name}
+                      className="aspect-[16/9] w-full object-cover"
+                    />
+                  </div>
                 )}
-              </div>
 
-              <div className="flex-1 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wide">
-                  <span className="text-astra-primary-light">{perk.eyebrow}</span>
-                  <span className="text-astra-gray">
-                    {PERK_CATEGORY_LABELS[perk.category]}
+                <div className="flex-1 space-y-1.5">
+                  <h2 className="break-words text-base font-bold leading-snug">
+                    {perk.name}
+                  </h2>
+                  <p className="text-xs text-astra-gray">
+                    {perk.partner} · {PERK_CATEGORY_LABELS[perk.category]}
+                  </p>
+                  {perk.description && (
+                    <p className="line-clamp-2 pt-1 text-sm text-astra-white/75">
+                      {perk.description}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 border-t border-astra-white/10 pt-3 text-sm">
+                  <span className="font-bold text-astra-white">
+                    {perk.cost} PTS
+                  </span>
+                  <span className="text-xs text-astra-gray">
+                    {perk.stock === null
+                      ? 'Unlimited stock'
+                      : perk.stock > 0
+                        ? `${perk.stock} left`
+                        : 'Out of stock'}
                   </span>
                 </div>
-                <h2 className="break-words text-base font-bold">{perk.name}</h2>
-                {perk.description && (
-                  <p className="text-sm text-astra-white/80">{perk.description}</p>
-                )}
-              </div>
-
-              <dl className="grid grid-cols-2 gap-3 border-t border-astra-white/10 pt-3 text-xs">
-                <div>
-                  <dt className="text-astra-gray">Price</dt>
-                  <dd className="font-bold">{perk.cost} PTS</dd>
-                </div>
-                <div>
-                  <dt className="text-astra-gray">Stock</dt>
-                  <dd className="font-bold">
-                    {perk.stock === null
-                      ? 'Unlimited'
-                      : perk.stock > 0
-                        ? `${perk.stock} remaining`
-                        : 'Out of stock'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-astra-gray">Claim limit</dt>
-                  <dd className="font-bold">{perk.claimLimit} / member</dd>
-                </div>
-                <div>
-                  <dt className="text-astra-gray">Validity</dt>
-                  <dd className="font-bold">{perk.validityDays} days</dd>
-                </div>
-              </dl>
-
-              <div className="flex flex-wrap gap-2 border-t border-astra-white/10 pt-4">
-                <button
-                  type="button"
-                  className={secondaryButton}
-                  onClick={() => openEdit(perk)}
-                  disabled={busyId === perk.id}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className={secondaryButton}
-                  onClick={() => void handleToggleActive(perk)}
-                  disabled={busyId === perk.id}
-                >
-                  {perk.isActive ? 'Deactivate' : 'Activate'}
-                </button>
-                <button
-                  type="button"
-                  className={dangerOutlineButton}
-                  aria-label={`Delete ${perk.name}`}
-                  onClick={() => setDeleting(perk)}
-                  disabled={busyId === perk.id}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  Delete
-                </button>
-              </div>
-            </Panel>
-          ))}
+              </Panel>
+            );
+          })}
         </div>
       )}
 
@@ -1041,19 +1292,29 @@ export const OfficerMarketplace: React.FC = () => {
         />
       )}
 
-      {deleting && (
+      {deleteTargets.length > 0 && (
         <Modal
-          label="Delete this perk?"
+          label={deleteModalTitle}
           onClose={() => {
-            if (!deleteBusy) setDeleting(null);
+            if (!deleteBusy) setDeleteTargets([]);
           }}
           busy={deleteBusy}
           className="max-w-md"
         >
-          <h2 className="text-lg font-bold">Delete this perk?</h2>
+          <h2 className="text-lg font-bold">{deleteModalTitle}</h2>
           <p className="text-sm text-astra-white/90">
-            Remove <span className="font-bold">{deleting.name}</span> from the
-            marketplace. Existing member vouchers already claimed will remain valid.
+            {deleteTargets.length === 1 ? (
+              <>
+                Remove <span className="font-bold">{deleteTargets[0].name}</span> from
+                the marketplace.
+              </>
+            ) : (
+              <>
+                Remove <span className="font-bold">{deleteTargets.length} selected perks</span>{' '}
+                from the marketplace.
+              </>
+            )}{' '}
+            Existing member vouchers already claimed will remain valid.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <button
@@ -1062,13 +1323,17 @@ export const OfficerMarketplace: React.FC = () => {
               disabled={deleteBusy}
               onClick={() => void handleConfirmDelete()}
             >
-              {deleteBusy ? 'Deleting…' : 'Delete Perk'}
+              {deleteBusy
+                ? 'Deleting…'
+                : deleteTargets.length > 1
+                  ? `Delete ${deleteTargets.length} Perks`
+                  : 'Delete Perk'}
             </button>
             <button
               type="button"
               className={secondaryButton}
               disabled={deleteBusy}
-              onClick={() => setDeleting(null)}
+              onClick={() => setDeleteTargets([])}
             >
               Cancel
             </button>
