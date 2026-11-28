@@ -51,6 +51,10 @@ export interface DemoPerk {
   claimLimit: number;
   featured: boolean;
   terms: string[];
+  isActive?: boolean;
+  imageUrl?: string | null;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
 }
 
 export type DemoVoucherStatus = 'active' | 'used' | 'expired';

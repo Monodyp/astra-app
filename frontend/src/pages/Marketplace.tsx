@@ -116,6 +116,15 @@ const PerkCard: React.FC<{
         <span className="text-astra-primary-light">{perk.eyebrow}</span>
         <span className="text-astra-gray">{perk.categoryLabel}</span>
       </div>
+      {perk.imageUrl && (
+        <div className="overflow-hidden border border-astra-primary-dark/80 bg-[#0c2633]/60">
+          <img
+            src={perk.imageUrl}
+            alt={perk.name}
+            className="aspect-[16/9] w-full object-cover"
+          />
+        </div>
+      )}
       <div className="border border-astra-primary-dark/80 bg-[#0c2633]/60 px-5 py-6">
         <p className="text-2xl font-bold">{perk.headline}</p>
         <p className="mt-1 text-sm text-astra-gray">{perk.subline}</p>

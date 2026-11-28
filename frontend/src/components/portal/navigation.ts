@@ -26,6 +26,12 @@ export const PORTAL_DESTINATIONS: readonly PortalDestination[] = [
     roles: EVERYONE,
   },
   {
+    path: '/officer/marketplace',
+    label: 'Manage Perks',
+    shortLabel: 'Manage',
+    roles: OFFICERS,
+  },
+  {
     path: '/checkin',
     label: 'Event Check-in',
     shortLabel: 'Check-in',

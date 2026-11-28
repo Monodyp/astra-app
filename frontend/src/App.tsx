@@ -11,6 +11,7 @@ import { Overview } from './pages/Overview.js';
 import { DigitalID } from './pages/DigitalID.js';
 import { Points } from './pages/Points.js';
 import { OfficerGrantPoints } from './pages/OfficerGrantPoints.js';
+import { OfficerMarketplace } from './pages/OfficerMarketplace.js';
 import { Marketplace } from './pages/Marketplace.js';
 import { VoucherDetails } from './pages/VoucherDetails.js';
 import { Vouchers } from './pages/Vouchers.js';
@@ -98,6 +99,14 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute role="officer">
                   <OfficerGrantPoints />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/officer/marketplace"
+              element={
+                <ProtectedRoute role="officer">
+                  <OfficerMarketplace />
                 </ProtectedRoute>
               }
             />

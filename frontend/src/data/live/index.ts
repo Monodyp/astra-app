@@ -7,6 +7,8 @@ import type {
   DigitalId,
   PointsHistory,
   PerkCatalog,
+  ManagedPerk,
+  PerkUpsertInput,
   ClaimPerkOptions,
   ClaimResult,
   Voucher,
@@ -148,6 +150,22 @@ export class LivePortalDataSource implements PortalDataSource {
 
   async listPerks(): Promise<PerkCatalog> {
     throw new DataError('unavailable', 'Live listPerks is being connected in FT-11');
+  }
+
+  async listManagedPerks(): Promise<ManagedPerk[]> {
+    throw new DataError('unavailable', 'Live listManagedPerks is unavailable on this adapter');
+  }
+
+  async createPerk(_input: PerkUpsertInput): Promise<ManagedPerk> {
+    throw new DataError('unavailable', 'Live createPerk is unavailable on this adapter');
+  }
+
+  async updatePerk(_perkId: string, _input: PerkUpsertInput): Promise<ManagedPerk> {
+    throw new DataError('unavailable', 'Live updatePerk is unavailable on this adapter');
+  }
+
+  async deletePerk(_perkId: string): Promise<void> {
+    throw new DataError('unavailable', 'Live deletePerk is unavailable on this adapter');
   }
 
   async claimPerk(_perkId: string, _options: ClaimPerkOptions): Promise<ClaimResult> {

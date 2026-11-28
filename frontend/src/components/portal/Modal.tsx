@@ -40,7 +40,7 @@ export const Modal: React.FC<{
       if (event.key !== 'Tab' || !dialog.current) return;
       const items = Array.from(
         dialog.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]'
+          'button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]'
         )
       );
       if (!items.length) {

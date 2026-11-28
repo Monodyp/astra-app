@@ -6,6 +6,7 @@ import {
   Gift,
   Home,
   ScanLine,
+  Store,
   Ticket,
 } from 'lucide-react';
 import { isActivePath, type PortalDestination } from './portal/navigation.js';
@@ -15,6 +16,7 @@ const ICONS: Record<string, React.ElementType> = {
   '/id': BadgeCheck,
   '/officer/grant-points': Award,
   '/marketplace': Gift,
+  '/officer/marketplace': Store,
   '/checkin': ScanLine,
   '/vouchers': Ticket,
 };
@@ -36,7 +38,7 @@ export const BottomNav: React.FC<{
       aria-label="Member navigation"
       className="fixed inset-x-0 bottom-0 z-50 border-t border-astra-primary-dark bg-astra-black pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto flex max-w-2xl items-stretch">
+      <ul className="mx-auto flex max-w-2xl items-stretch overflow-x-auto [scrollbar-width:none]">
         {destinations.map((item) => {
           const Icon = ICONS[item.path] ?? Home;
           const active = isActivePath(pathname, item.path);
