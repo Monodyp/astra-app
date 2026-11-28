@@ -19,6 +19,9 @@ import type {
   MemberSearchPage,
   GrantPointsInput,
   GrantPointsResult,
+  ServiceRequestItem,
+  ServiceRequestPatch,
+  ServiceRequestStatus,
   Role,
   MembershipStatus,
 } from '../contracts.js';
@@ -199,6 +202,37 @@ export class LivePortalDataSource implements PortalDataSource {
 
   async grantPoints(_input: GrantPointsInput): Promise<GrantPointsResult> {
     throw new DataError('unavailable', 'Live grantPoints is being connected in FT-11');
+  }
+
+  async listServiceRequests(): Promise<ServiceRequestItem[]> {
+    throw new DataError('unavailable', 'Live listServiceRequests is unavailable on this adapter');
+  }
+
+  async updateServiceRequest(
+    _requestId: string,
+    _patch: ServiceRequestPatch
+  ): Promise<ServiceRequestItem> {
+    throw new DataError(
+      'unavailable',
+      'Live updateServiceRequest is unavailable on this adapter'
+    );
+  }
+
+  async updateServiceRequestStatus(
+    _requestId: string,
+    _status: ServiceRequestStatus
+  ): Promise<ServiceRequestItem> {
+    throw new DataError(
+      'unavailable',
+      'Live updateServiceRequestStatus is unavailable on this adapter'
+    );
+  }
+
+  async deleteServiceRequest(_requestId: string): Promise<void> {
+    throw new DataError(
+      'unavailable',
+      'Live deleteServiceRequest is unavailable on this adapter'
+    );
   }
 }
 

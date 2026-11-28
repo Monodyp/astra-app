@@ -21,6 +21,9 @@ import {
   type PointsHistory,
   type PortalDataSource,
   type ScanSample,
+  type ServiceRequestItem,
+  type ServiceRequestPatch,
+  type ServiceRequestStatus,
   type Session,
   type SignInInput,
   type SignInShortcut,
@@ -153,12 +156,110 @@ function toSearchResult(
   };
 }
 
+function createDemoServiceRequests(): ServiceRequestItem[] {
+  return [
+    {
+      id: 'asc-req-1',
+      referenceNumber: 'ASC-2026-000001',
+      service: 'makeform',
+      status: 'pending',
+      submissionSource: 'website',
+      requester: {
+        fullName: 'Arielle Mendoza',
+        email: 'arielle.mendoza@g.batstate-u.edu.ph',
+        organization: 'College of Engineering SC',
+        type: 'campus_organization',
+      },
+      details: {
+        serviceType: 'website',
+        title: 'Engineering Week Registration Portal',
+        supportNeeded: 'Event schedule site with QR attendance check-in',
+        beneficiaries: '1,200 engineering students',
+        preferredTimeline: 'February 2027',
+      },
+      submittedAt: '2026-11-26T09:15:00.000Z',
+      updatedAt: '2026-11-26T09:15:00.000Z',
+      archivedAt: null,
+    },
+    {
+      id: 'asc-req-2',
+      referenceNumber: 'ASC-2026-000002',
+      service: 'upshift',
+      status: 'in_review',
+      submissionSource: 'website',
+      requester: {
+        fullName: 'Marco Villanueva',
+        email: 'marco.v@g.batstate-u.edu.ph',
+        organization: 'Junior Philippine Computer Society',
+        type: 'student',
+      },
+      details: {
+        learningSupportType: 'workshop',
+        topic: 'TypeScript & Full-Stack Testing',
+        experienceLevel: 'beginner',
+        preferredFormat: 'in_person',
+        goal: 'Prepare 2nd-year CS students for software engineering projects.',
+        participants: '60 students',
+      },
+      submittedAt: '2026-11-24T14:30:00.000Z',
+      updatedAt: '2026-11-25T11:00:00.000Z',
+      archivedAt: null,
+    },
+    {
+      id: 'asc-req-3',
+      referenceNumber: 'ASC-2026-000003',
+      service: 'linkup',
+      status: 'approved',
+      submissionSource: 'website',
+      requester: {
+        fullName: 'Devon Cruz',
+        email: 'devon@nexdevs.example',
+        organization: 'NexDevs Community',
+        type: 'external_partner',
+      },
+      details: {
+        partnershipType: 'technical_collaboration',
+        organizationName: 'NexDevs Community',
+        organizationUrl: 'https://nexdevs.example',
+        proposal: 'Co-host a regional student hackathon in Q1.',
+        contributions: 'Mentors, cloud credits, and prize pool',
+      },
+      submittedAt: '2026-11-20T06:00:00.000Z',
+      updatedAt: '2026-11-22T08:45:00.000Z',
+      archivedAt: null,
+    },
+    {
+      id: 'asc-req-4',
+      referenceNumber: 'ASC-2026-000004',
+      service: 'reign',
+      status: 'pending',
+      submissionSource: 'website',
+      requester: {
+        fullName: 'Iris Cruz',
+        email: 'iris.cruz@astra.example',
+        type: 'astra_member',
+      },
+      details: {
+        intent: 'find_teammates',
+        opportunityName: 'Philippine Startup Challenge',
+        opportunityUrl: 'https://psc.example',
+        skills: 'Frontend React, UI/UX',
+        teamStatus: 'need_teammates',
+      },
+      submittedAt: '2026-11-18T16:20:00.000Z',
+      updatedAt: '2026-11-18T16:20:00.000Z',
+      archivedAt: null,
+    },
+  ];
+}
+
 export function createDemoDataSource(
   options: DemoSourceOptions = {}
 ): PortalDataSource & { reset(): void } {
   const store = new DemoStore(options.storage ?? createTabStorage());
   const latencyMs = options.latencyMs ?? 0;
   const now = options.now ?? (() => new Date());
+  let serviceRequests = createDemoServiceRequests();
 
   async function settle(): Promise<void> {
     if (latencyMs > 0) {
@@ -867,8 +968,75 @@ export function createDemoDataSource(
       });
     },
 
+    async listServiceRequests(): Promise<ServiceRequestItem[]> {
+      await settle();
+      currentOfficer(store.read());
+      return serviceRequests.map((item) => clone(item));
+    },
+
+    async updateServiceRequest(
+      requestId: string,
+      patch: ServiceRequestPatch
+    ): Promise<ServiceRequestItem> {
+      await settle();
+      currentOfficer(store.read());
+      const index = serviceRequests.findIndex((item) => item.id === requestId);
+      if (index === -1) {
+        throw new DataError('not_found', 'Service request not found.');
+      }
+      const existing = serviceRequests[index];
+      const nowIso = now().toISOString();
+      const updated: ServiceRequestItem = {
+        ...existing,
+        status: patch.status ?? existing.status,
+        archivedAt:
+          patch.archived === true
+            ? (existing.archivedAt ?? nowIso)
+            : patch.archived === false
+              ? null
+              : existing.archivedAt,
+        updatedAt: nowIso,
+      };
+      if (patch.officerNotes !== undefined) {
+        const trimmed = patch.officerNotes.trim();
+        if (trimmed) updated.officerNotes = trimmed;
+        else delete updated.officerNotes;
+      }
+      if (patch.assignedTo !== undefined) {
+        const trimmed = patch.assignedTo.trim();
+        if (trimmed) updated.assignedTo = trimmed;
+        else delete updated.assignedTo;
+      }
+      serviceRequests[index] = updated;
+      return clone(updated);
+    },
+
+    async updateServiceRequestStatus(
+      requestId: string,
+      status: ServiceRequestStatus
+    ): Promise<ServiceRequestItem> {
+      return this.updateServiceRequest(requestId, { status });
+    },
+
+    async deleteServiceRequest(requestId: string): Promise<void> {
+      await settle();
+      currentOfficer(store.read());
+      const index = serviceRequests.findIndex((item) => item.id === requestId);
+      if (index === -1) {
+        throw new DataError('not_found', 'Service request not found.');
+      }
+      if (!serviceRequests[index].archivedAt) {
+        throw new DataError(
+          'conflict',
+          'Archive this request before deleting it permanently.'
+        );
+      }
+      serviceRequests.splice(index, 1);
+    },
+
     reset() {
       store.reset();
+      serviceRequests = createDemoServiceRequests();
     },
   };
 }

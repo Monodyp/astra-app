@@ -1,6 +1,6 @@
 import type { Role } from '../../data/index.js';
 
-const OFFICER_PATHS = ['/officer', '/checkin'];
+const OFFICER_PATHS = ['/officer', '/checkin', '/astrascend/officer'];
 
 export const DEFAULT_PORTAL_PATH = '/home';
 

@@ -321,4 +321,50 @@ export interface PortalDataSource {
 
   searchMembers(query: string): Promise<MemberSearchPage>;
   grantPoints(input: GrantPointsInput): Promise<GrantPointsResult>;
+
+  listServiceRequests(): Promise<ServiceRequestItem[]>;
+  updateServiceRequest(
+    requestId: string,
+    patch: ServiceRequestPatch
+  ): Promise<ServiceRequestItem>;
+  updateServiceRequestStatus(
+    requestId: string,
+    status: ServiceRequestStatus
+  ): Promise<ServiceRequestItem>;
+  deleteServiceRequest(requestId: string): Promise<void>;
+}
+
+export type AstrascendService = 'makeform' | 'upshift' | 'linkup' | 'reign';
+export type ServiceRequestStatus =
+  | 'pending'
+  | 'in_review'
+  | 'approved'
+  | 'completed'
+  | 'declined';
+
+export interface ServiceRequestPatch {
+  status?: ServiceRequestStatus;
+  archived?: boolean;
+  officerNotes?: string;
+  assignedTo?: string;
+}
+
+export interface ServiceRequestItem {
+  id: string;
+  referenceNumber: string;
+  service: AstrascendService;
+  status: ServiceRequestStatus;
+  submissionSource: string;
+  requester: {
+    fullName: string;
+    email: string;
+    organization?: string;
+    type: string;
+  };
+  details: Record<string, unknown>;
+  submittedAt: string | null;
+  updatedAt: string | null;
+  archivedAt: string | null;
+  officerNotes?: string;
+  assignedTo?: string;
 }

@@ -91,11 +91,11 @@ export const AppShell: React.FC = () => {
 
           {/* CTA */}
           <Link
-            to="/astrascend"
+            to={isOfficer ? '/astrascend/officer' : '/astrascend'}
             className={`col-start-2 row-start-1 inline-flex items-center justify-self-end whitespace-nowrap rounded-full bg-astra-primary-light px-4 py-2 text-sm font-bold text-astra-black transition-transform hover:scale-105 sm:px-8 sm:py-3 sm:text-lg ${user ? 'lg:ml-0' : 'lg:ml-auto'
               }`}
           >
-            ASTRAscend
+            {isOfficer ? 'ASTRAscend Console' : 'ASTRAscend'}
           </Link>
         </div>
       </header>

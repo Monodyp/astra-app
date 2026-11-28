@@ -68,4 +68,10 @@ export const portalData: PortalDataSource = {
   checkIn: (input) => source.checkIn(input),
   searchMembers: (query) => source.searchMembers(query),
   grantPoints: (input) => source.grantPoints(input),
+  listServiceRequests: () => source.listServiceRequests(),
+  updateServiceRequest: (requestId, patch) =>
+    source.updateServiceRequest(requestId, patch),
+  updateServiceRequestStatus: (requestId, status) =>
+    source.updateServiceRequestStatus(requestId, status),
+  deleteServiceRequest: (requestId) => source.deleteServiceRequest(requestId),
 };

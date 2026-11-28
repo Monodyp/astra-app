@@ -24,6 +24,7 @@ import {
   SuccessPage,
   LegacyServiceRedirect,
 } from './features/astrascend/pages/RequestPage.js';
+import { OfficerRequestsPage } from './features/astrascend/pages/OfficerRequestsPage.js';
 import { Opportunities } from './pages/Opportunities.js';
 // DevTools is only imported here; the route is registered only in DEV mode.
 // Vite strips the branch in production builds via import.meta.env.DEV dead-code elimination.
@@ -47,6 +48,14 @@ export const App: React.FC = () => {
             <Route
               path="service/:serviceId"
               element={<LegacyServiceRedirect />}
+            />
+            <Route
+              path="officer"
+              element={
+                <ProtectedRoute role="officer">
+                  <OfficerRequestsPage />
+                </ProtectedRoute>
+              }
             />
           </Route>
           {/* Dev-only test page — not registered in production */}

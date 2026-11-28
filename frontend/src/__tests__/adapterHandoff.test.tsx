@@ -93,6 +93,10 @@ function testAdapter(
     checkIn: unexpected,
     searchMembers: unexpected,
     grantPoints: unexpected,
+    listServiceRequests: unexpected,
+    updateServiceRequest: unexpected,
+    updateServiceRequestStatus: unexpected,
+    deleteServiceRequest: unexpected,
     ...overrides,
   };
 }
