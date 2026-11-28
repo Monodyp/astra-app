@@ -12,39 +12,17 @@ type FloatingCardWrapperProps = {
   /** Multiplier for animation speed. 1 = default, 0.5 = half speed, 2 = double speed. */
   animationSpeed?: number;
   isPreview?: boolean;
+
+  /* Visual extras: all OFF by default because they cost GPU time. */
+  /** Continuous floating drift (position, scale, rotation). Four always-running animations. */
+  drift?: boolean;
+  /** Soft glow under the card. */
+  glow?: boolean;
 };
 
-export const FloatingCardWrapper: React.FC<FloatingCardWrapperProps> = ({
-  children,
-  zoomedContent,
-  className = '',
-  glowColor = 'rgba(0, 177, 237, 0.22)',
-  disabled = false,
-  animationSpeed = 0.5,
-  isPreview = true,
-}) => {
-  // Base durations (prime-ish so layers never phase-sync). Divided by animationSpeed.
-  const s = (base: number) => `${(base / animationSpeed).toFixed(2)}s`;
-  const [isZoomed, setIsZoomed] = useState(false);
-
-  const renderedChildren =
-    typeof children === 'function' ? children({ isZoomed: false }) : children;
-  const renderedZoomed =
-    zoomedContent ??
-    (typeof children === 'function' ? children({ isZoomed: true }) : children);
-
-  const handleOpenZoom = useCallback(() => {
-    if (isPreview || disabled) return;
-    setIsZoomed(true);
-  }, [isPreview, disabled]);
-
-  const handleCloseZoom = useCallback(() => {
-    setIsZoomed(false);
-  }, []);
-
-  return (
-    <>
-      <style>{`
+// Static CSS (no interpolation), so multiple wrappers never fight over it.
+// Durations come from per-instance CSS variables set on the container below.
+const DRIFT_CSS = `
   @keyframes astraDriftX {
     0%   { translate: calc(0px * var(--astra-drift, 1)) 0; }
     14%  { translate: calc(-26px * var(--astra-drift, 1)) 0; }
@@ -87,10 +65,10 @@ export const FloatingCardWrapper: React.FC<FloatingCardWrapperProps> = ({
   /* One element, four independent animations (each on a different property) */
   .astra-active .astra-card {
     animation:
-      astraDriftX ${s(23)} ease-in-out -5s infinite,
-      astraDriftY ${s(31)} ease-in-out -11s infinite,
-      astraBreath ${s(19)} ease-in-out -3s infinite,
-      astraSpin   ${s(37)} ease-in-out -9s infinite;
+      astraDriftX var(--astra-dx) ease-in-out -5s infinite,
+      astraDriftY var(--astra-dy) ease-in-out -11s infinite,
+      astraBreath var(--astra-db) ease-in-out -3s infinite,
+      astraSpin   var(--astra-ds) ease-in-out -9s infinite;
   }
 
   .astra-paused .astra-card,
@@ -101,13 +79,59 @@ export const FloatingCardWrapper: React.FC<FloatingCardWrapperProps> = ({
   @media (prefers-reduced-motion: reduce) {
     .astra-card { animation: none !important; }
   }
-`}</style>
+`;
+
+export const FloatingCardWrapper: React.FC<FloatingCardWrapperProps> = ({
+  children,
+  zoomedContent,
+  className = '',
+  glowColor = 'rgba(0, 177, 237, 0.22)',
+  disabled = false,
+  animationSpeed = 0.5,
+  isPreview = true,
+  drift = true,
+  glow = false,
+}) => {
+  // Base durations (prime-ish so layers never phase-sync). Divided by animationSpeed.
+  const s = (base: number) => `${(base / animationSpeed).toFixed(2)}s`;
+  const [isZoomed, setIsZoomed] = useState(false);
+
+  const renderedChildren =
+    typeof children === 'function' ? children({ isZoomed: false }) : children;
+  const renderedZoomed =
+    zoomedContent ??
+    (typeof children === 'function' ? children({ isZoomed: true }) : children);
+
+  const handleOpenZoom = useCallback(() => {
+    if (isPreview || disabled) return;
+    setIsZoomed(true);
+  }, [isPreview, disabled]);
+
+  const handleCloseZoom = useCallback(() => {
+    setIsZoomed(false);
+  }, []);
+
+  const driftOn = drift && !disabled;
+
+  return (
+    <>
+      {driftOn && <style>{DRIFT_CSS}</style>}
 
       {/* Main Container */}
       <div
-        className={`group relative ${className} ${!disabled ? 'astra-active' : ''} ${
+        className={`group relative ${className} ${driftOn ? 'astra-active' : ''} ${
           isZoomed ? 'astra-paused' : ''
         }`}
+        style={
+          driftOn
+            ? ({
+                '--astra-dx': s(23),
+                '--astra-dy': s(31),
+                '--astra-db': s(19),
+                '--astra-ds': s(37),
+              } as React.CSSProperties)
+            : undefined
+        }
       >
         <div className="astra-card relative">
           {React.isValidElement(renderedChildren)
@@ -149,12 +173,16 @@ export const FloatingCardWrapper: React.FC<FloatingCardWrapperProps> = ({
           </div>
         )}
 
-        {/* Shadow */}
-        <div
-          aria-hidden="true"
-          className="astra-shadow-drifter pointer-events-none absolute -bottom-8 left-1/2 h-10 w-3/4 -translate-x-1/2 rounded-[50%] blur-3xl"
-          style={{ backgroundColor: glowColor }}
-        />
+        {/* Glow: a radial gradient, so no blur filter */}
+        {glow && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-8 left-1/2 h-10 w-3/4 -translate-x-1/2"
+            style={{
+              background: `radial-gradient(closest-side, ${glowColor}, transparent)`,
+            }}
+          />
+        )}
       </div>
 
       {isZoomed && (
