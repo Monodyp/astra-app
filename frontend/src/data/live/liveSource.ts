@@ -30,6 +30,9 @@ import {
   type PointsHistory,
   type PortalDataSource,
   type Role,
+  type ServiceRequestItem,
+  type ServiceRequestPatch,
+  type ServiceRequestStatus,
   type Session,
   type SessionUser,
   type SignInInput,
@@ -911,6 +914,54 @@ export function createLiveDataSource(
         referenceId: entry.referenceId,
         balance: null,
       };
+    },
+
+    async listServiceRequests(): Promise<ServiceRequestItem[]> {
+      const res = await withAuth<{ requests?: ServiceRequestItem[] }>(
+        '/astrascend/requests',
+        { method: 'GET' }
+      );
+      if (!res.data || !Array.isArray(res.data.requests)) {
+        throw new DataError(
+          'unavailable',
+          'Unexpected response from the ASTRAscend service.'
+        );
+      }
+      return res.data.requests;
+    },
+
+    async updateServiceRequest(
+      requestId: string,
+      patch: ServiceRequestPatch
+    ): Promise<ServiceRequestItem> {
+      const res = await withAuth<{ request?: ServiceRequestItem }>(
+        `/astrascend/requests/${encodeURIComponent(requestId)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(patch),
+        }
+      );
+      if (!res.data?.request) {
+        throw new DataError(
+          'unavailable',
+          'Unexpected response from the ASTRAscend service.'
+        );
+      }
+      return res.data.request;
+    },
+
+    async updateServiceRequestStatus(
+      requestId: string,
+      status: ServiceRequestStatus
+    ): Promise<ServiceRequestItem> {
+      return this.updateServiceRequest(requestId, { status });
+    },
+
+    async deleteServiceRequest(requestId: string): Promise<void> {
+      await withAuth<{ deleted: boolean }>(
+        `/astrascend/requests/${encodeURIComponent(requestId)}`,
+        { method: 'DELETE' }
+      );
     },
   };
 }

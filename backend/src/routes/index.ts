@@ -38,6 +38,10 @@ import {
 import {
   getOpportunitiesStub,
   submitServiceRequest,
+  listServiceRequestsHandler,
+  updateServiceRequestHandler,
+  updateServiceRequestStatusHandler,
+  deleteServiceRequestHandler,
 } from '../controllers/astrascendController.js';
 
 export const router = Router();
@@ -154,3 +158,27 @@ router.post(
 // ASTRAscend routes
 router.get('/astrascend/opportunities', getOpportunitiesStub);
 router.post('/astrascend/requests', submitServiceRequest);
+router.get(
+  '/astrascend/requests',
+  authMiddleware,
+  requireRole('officer'),
+  listServiceRequestsHandler
+);
+router.patch(
+  '/astrascend/requests/:id/status',
+  authMiddleware,
+  requireRole('officer'),
+  updateServiceRequestStatusHandler
+);
+router.patch(
+  '/astrascend/requests/:id',
+  authMiddleware,
+  requireRole('officer'),
+  updateServiceRequestHandler
+);
+router.delete(
+  '/astrascend/requests/:id',
+  authMiddleware,
+  requireRole('officer'),
+  deleteServiceRequestHandler
+);

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Menu, Moon, Sun, X } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext.js';
 import { RequestStateProvider } from '../forms/RequestState';
 import logo from '../assets/logo-blue.png';
 import whiteLogo from '../assets/logo-white.png';
@@ -45,6 +46,8 @@ function BrandWordmark({ inverse = false }: { inverse?: boolean }) {
 }
 
 export function AstrascendLayout() {
+  const { user } = useAuth();
+  const isOfficer = user?.role === 'officer';
   const [appearance, setAppearance] = useState<Appearance>(savedAppearance);
   const [darkSystem, setDarkSystem] = useState(systemDark);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -52,6 +55,7 @@ export function AstrascendLayout() {
   const headerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
+  const isConsole = location.pathname.startsWith('/astrascend/officer');
   const previousLocation = useRef(location);
   const theme =
     appearance === 'system' ? (darkSystem ? 'dark' : 'light') : appearance;
@@ -95,11 +99,13 @@ export function AstrascendLayout() {
   }, [location]);
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'ASTRAscend | ASTRA Developers';
+    document.title = isConsole
+      ? 'ASTRAscend Console | ASTRA Developers'
+      : 'ASTRAscend | ASTRA Developers';
     return () => {
       document.title = previousTitle;
     };
-  }, []);
+  }, [isConsole]);
   const changeAppearance = (next: Appearance) => {
     setAppearance(next);
     try {
@@ -141,7 +147,7 @@ export function AstrascendLayout() {
               >
                 <BrandWordmark inverse={theme === 'dark'} />
                 <small className="hidden border-l border-ascend-line pl-2.5 text-[16px] text-ascend-muted as-label:inline lg:inline as-compact:text-[14px]">
-                  ASTRAscend
+                  {isConsole ? 'ASTRAscend Console' : 'ASTRAscend'}
                 </small>
               </Link>
               <button
@@ -164,38 +170,75 @@ export function AstrascendLayout() {
                 className={`${menuOpen ? 'flex' : 'hidden'} absolute inset-x-0 top-full max-h-[calc(100dvh_-_var(--as-header-height))] flex-col items-stretch gap-2 overflow-y-auto border-b border-ascend-line bg-ascend-panel px-5 pb-6 pt-5 text-[15px] font-semibold shadow-[0_12px_20px_#0b14371a] sm:px-8 lg:static lg:flex lg:h-[calc(var(--as-header-height)*.9)] lg:max-h-none lg:flex-1 lg:flex-row lg:items-center lg:justify-end lg:gap-1 lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none as-compact:text-[14px]`}
                 aria-label="ASTRAscend"
               >
-                <Link
-                  className={navigationLink}
-                  to="/astrascend#services"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  Services
-                </Link>
-                <Link
-                  className={navigationLink}
-                  to="/astrascend#how-it-works"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  How it works
-                </Link>
-                <Link
-                  className={navigationLink}
-                  to="/astrascend#community"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  Community
-                </Link>
-                <Link
-                  className={`group mt-1 inline-flex items-center self-start rounded-full lg:mt-0 lg:h-full lg:self-auto ${focus}`}
-                  to="/astrascend/request"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  <span
-                    className={`${button('primary', 'nav')} group-hover:bg-[#1d4ed8]`}
-                  >
-                    Start a request
-                  </span>
-                </Link>
+                {isConsole ? (
+                  <>
+                    <Link
+                      className={navigationLink}
+                      to="/astrascend"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Public Site
+                    </Link>
+                    <Link
+                      className={navigationLink}
+                      to="/home"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      ASTRA App
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      className={navigationLink}
+                      to="/astrascend#services"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Services
+                    </Link>
+                    <Link
+                      className={navigationLink}
+                      to="/astrascend#how-it-works"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      How it works
+                    </Link>
+                    <Link
+                      className={navigationLink}
+                      to="/astrascend#community"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Community
+                    </Link>
+                    <Link
+                      className={navigationLink}
+                      to={user ? '/home' : '/'}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      ASTRA App
+                    </Link>
+                    {isOfficer && (
+                      <Link
+                        className={navigationLink}
+                        to="/astrascend/officer"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Console
+                      </Link>
+                    )}
+                    <Link
+                      className={`group mt-1 inline-flex items-center self-start rounded-full lg:mt-0 lg:h-full lg:self-auto ${focus}`}
+                      to="/astrascend/request"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <span
+                        className={`${button('primary', 'nav')} group-hover:bg-[#1d4ed8]`}
+                      >
+                        Start a request
+                      </span>
+                    </Link>
+                  </>
+                )}
               </nav>
             </div>
           </header>
