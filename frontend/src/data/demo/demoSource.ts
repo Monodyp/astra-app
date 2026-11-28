@@ -11,11 +11,13 @@ import {
   type DigitalId,
   type GrantPointsInput,
   type GrantPointsResult,
+  type ManagedPerk,
   type MemberOverview,
   type MemberSearchResult,
   type MemberSearchPage,
   type Perk,
   type PerkCatalog,
+  type PerkUpsertInput,
   type PointsHistory,
   type PortalDataSource,
   type ScanSample,
@@ -32,6 +34,7 @@ import {
   type DemoLedgerEntry,
   type DemoLedgerType,
   type DemoMember,
+  type DemoPerk,
   type DemoRecords,
   type DemoVoucher,
 } from './fixtures.js';
@@ -237,6 +240,30 @@ export function createDemoDataSource(
       });
   }
 
+  function toManagedPerk(perk: DemoPerk): ManagedPerk {
+    return {
+      id: perk.id,
+      name: perk.title,
+      partner: perk.partnerName,
+      category: perk.category,
+      eyebrow: perk.eyebrow,
+      headline: perk.headline,
+      subline: perk.subline,
+      description: perk.description,
+      bannerLabel: perk.bannerLabel,
+      cost: perk.pointsCost,
+      stock: perk.stock,
+      claimLimit: perk.claimLimit,
+      validityDays: perk.validityDays,
+      featured: perk.featured,
+      isActive: perk.isActive !== false,
+      instructions: perk.terms.join('\n'),
+      imageUrl: perk.imageUrl ?? null,
+      availableFrom: perk.availableFrom ?? null,
+      availableUntil: perk.availableUntil ?? null,
+    };
+  }
+
   function toPerk(records: DemoRecords, studentId: string, id: string): Perk {
     const perk = records.perks.find((item) => item.id === id);
     if (!perk) {
@@ -259,6 +286,7 @@ export function createDemoDataSource(
       remainingStock: perk.stock,
       remainingClaims: Math.max(0, perk.claimLimit - claimed),
       featured: perk.featured,
+      imageUrl: perk.imageUrl ?? null,
     };
   }
 
@@ -418,11 +446,101 @@ export function createDemoDataSource(
       const records = store.read();
       const member = currentMember(records);
       return {
-        perks: records.perks.map((perk) =>
-          toPerk(records, member.studentId, perk.id)
-        ),
+        perks: records.perks
+          .filter((perk) => perk.isActive !== false)
+          .map((perk) => toPerk(records, member.studentId, perk.id)),
         balance: balanceOf(records, member.studentId),
       };
+    },
+
+    async listManagedPerks(): Promise<ManagedPerk[]> {
+      await settle();
+      const records = store.read();
+      currentOfficer(records);
+      return records.perks.map(toManagedPerk);
+    },
+
+    async createPerk(input: PerkUpsertInput): Promise<ManagedPerk> {
+      await settle();
+      return store.update((records) => {
+        currentOfficer(records);
+        const id = nextId(records, 'perk');
+        const created: DemoPerk = {
+          id,
+          title: input.name.trim(),
+          partnerName: input.partner.trim(),
+          pointsCost: input.cost,
+          stock: input.stock,
+          validityDays: input.validityDays,
+          category: input.category,
+          eyebrow: input.eyebrow.trim() || input.partner.trim(),
+          headline: input.headline.trim() || input.name.trim(),
+          subline: input.subline.trim(),
+          description: input.description.trim(),
+          bannerLabel: input.bannerLabel.trim() || input.partner.trim().toUpperCase(),
+          claimLimit: input.claimLimit,
+          featured: input.featured,
+          isActive: input.isActive,
+          terms: input.instructions
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean),
+          imageUrl: input.imageUrl ?? null,
+          availableFrom: input.availableFrom ?? null,
+          availableUntil: input.availableUntil ?? null,
+        };
+        records.perks.unshift(created);
+        return toManagedPerk(created);
+      });
+    },
+
+    async updatePerk(perkId: string, input: PerkUpsertInput): Promise<ManagedPerk> {
+      await settle();
+      return store.update((records) => {
+        currentOfficer(records);
+        const index = records.perks.findIndex((item) => item.id === perkId);
+        if (index === -1) {
+          throw new DataError('not_found', 'That perk does not exist.');
+        }
+        const updated: DemoPerk = {
+          ...records.perks[index],
+          title: input.name.trim(),
+          partnerName: input.partner.trim(),
+          pointsCost: input.cost,
+          stock: input.stock,
+          validityDays: input.validityDays,
+          category: input.category,
+          eyebrow: input.eyebrow.trim() || input.partner.trim(),
+          headline: input.headline.trim() || input.name.trim(),
+          subline: input.subline.trim(),
+          description: input.description.trim(),
+          bannerLabel: input.bannerLabel.trim() || input.partner.trim().toUpperCase(),
+          claimLimit: input.claimLimit,
+          featured: input.featured,
+          isActive: input.isActive,
+          terms: input.instructions
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean),
+          imageUrl: input.imageUrl ?? null,
+          availableFrom: input.availableFrom ?? null,
+          availableUntil: input.availableUntil ?? null,
+        };
+        records.perks[index] = updated;
+        return toManagedPerk(updated);
+      });
+    },
+
+    async deletePerk(perkId: string): Promise<void> {
+      await settle();
+      store.update((records) => {
+        currentOfficer(records);
+        const before = records.perks.length;
+        records.perks = records.perks.filter((item) => item.id !== perkId);
+        if (records.perks.length === before) {
+          throw new DataError('not_found', 'That perk does not exist.');
+        }
+      });
     },
 
     async claimPerk(

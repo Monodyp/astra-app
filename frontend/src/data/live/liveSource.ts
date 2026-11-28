@@ -18,11 +18,13 @@ import {
   type DigitalId,
   type GrantPointsInput,
   type GrantPointsResult,
+  type ManagedPerk,
   type MemberOverview,
   type MemberSearchPage,
   type Perk,
   type PerkCatalog,
   type PerkCategory,
+  type PerkUpsertInput,
   type PointsEntry,
   type PointsEntryType,
   type PointsHistory,
@@ -114,13 +116,19 @@ interface BackendPerk {
   pointsCost: number;
   stock: number | null;
   instructions: string;
+  isActive?: boolean;
+  validityDays?: number;
   category?: PerkCategory;
   eyebrow?: string;
   headline?: string;
   subline?: string;
   description?: string;
+  bannerLabel?: string;
   claimLimit?: number;
   featured?: boolean;
+  imageUrl?: string | null;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
 }
 
 interface BackendVoucher {
@@ -373,6 +381,56 @@ function mapPerk(perk: BackendPerk, claimedCount: number): Perk {
     remainingStock: perk.stock,
     remainingClaims: Math.max(0, claimLimit - claimedCount),
     featured: Boolean(perk.featured),
+    imageUrl: perk.imageUrl ?? null,
+  };
+}
+
+function mapManagedPerk(perk: BackendPerk): ManagedPerk {
+  const category: PerkCategory =
+    perk.category && perk.category in PERK_CATEGORY_LABELS ? perk.category : 'discount';
+  return {
+    id: perk.id,
+    name: perk.title,
+    partner: perk.partnerName,
+    category,
+    eyebrow: perk.eyebrow ?? perk.partnerName,
+    headline: perk.headline ?? perk.title,
+    subline: perk.subline ?? '',
+    description: perk.description ?? '',
+    bannerLabel: perk.bannerLabel ?? perk.partnerName.toUpperCase(),
+    cost: perk.pointsCost,
+    stock: perk.stock ?? null,
+    claimLimit: perk.claimLimit ?? 1,
+    validityDays: perk.validityDays ?? 30,
+    featured: Boolean(perk.featured),
+    isActive: perk.isActive !== false,
+    instructions: perk.instructions ?? '',
+    imageUrl: perk.imageUrl ?? null,
+    availableFrom: perk.availableFrom ?? null,
+    availableUntil: perk.availableUntil ?? null,
+  };
+}
+
+function toBackendPerkPayload(input: PerkUpsertInput) {
+  return {
+    title: input.name.trim(),
+    partnerName: input.partner.trim(),
+    pointsCost: input.cost,
+    stock: input.stock,
+    validityDays: input.validityDays,
+    instructions: input.instructions.trim(),
+    isActive: input.isActive,
+    category: input.category,
+    eyebrow: input.eyebrow.trim() || input.partner.trim(),
+    headline: input.headline.trim() || input.name.trim(),
+    subline: input.subline.trim(),
+    description: input.description.trim(),
+    bannerLabel: input.bannerLabel.trim() || input.partner.trim().toUpperCase(),
+    claimLimit: input.claimLimit,
+    featured: input.featured,
+    imageUrl: input.imageUrl ?? null,
+    availableFrom: input.availableFrom || null,
+    availableUntil: input.availableUntil || null,
   };
 }
 
@@ -644,6 +702,39 @@ export function createLiveDataSource(
         ),
         balance: pointsRes.data.points ?? 0,
       };
+    },
+
+    async listManagedPerks(): Promise<ManagedPerk[]> {
+      const res = await withAuth<{ perks: BackendPerk[] }>('/perks/manage', {
+        method: 'GET',
+      });
+      return (res.data.perks ?? []).map(mapManagedPerk);
+    },
+
+    async createPerk(input: PerkUpsertInput): Promise<ManagedPerk> {
+      const res = await withAuth<{ perk: BackendPerk }>('/perks', {
+        method: 'POST',
+        body: JSON.stringify(toBackendPerkPayload(input)),
+      });
+      return mapManagedPerk(res.data.perk);
+    },
+
+    async updatePerk(perkId: string, input: PerkUpsertInput): Promise<ManagedPerk> {
+      const res = await withAuth<{ perk: BackendPerk }>(
+        `/perks/${encodeURIComponent(perkId)}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(toBackendPerkPayload(input)),
+        }
+      );
+      return mapManagedPerk(res.data.perk);
+    },
+
+    async deletePerk(perkId: string): Promise<void> {
+      await withAuth<{ deleted: boolean }>(
+        `/perks/${encodeURIComponent(perkId)}`,
+        { method: 'DELETE' }
+      );
     },
 
     async claimPerk(perkId: string, claimOptions: ClaimPerkOptions): Promise<ClaimResult> {

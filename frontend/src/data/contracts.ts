@@ -117,7 +117,32 @@ export interface Perk {
   remainingStock: number | null;
   remainingClaims: number;
   featured: boolean;
+  imageUrl?: string | null;
 }
+
+export interface ManagedPerk {
+  id: string;
+  name: string;
+  partner: string;
+  category: PerkCategory;
+  eyebrow: string;
+  headline: string;
+  subline: string;
+  description: string;
+  bannerLabel: string;
+  cost: number;
+  stock: number | null;
+  claimLimit: number;
+  validityDays: number;
+  featured: boolean;
+  isActive: boolean;
+  instructions: string;
+  imageUrl: string | null;
+  availableFrom: string | null;
+  availableUntil: string | null;
+}
+
+export type PerkUpsertInput = Omit<ManagedPerk, 'id'>;
 
 export interface PerkCatalog {
   perks: Perk[];
@@ -282,6 +307,10 @@ export interface PortalDataSource {
   getPoints(): Promise<PointsHistory>;
 
   listPerks(): Promise<PerkCatalog>;
+  listManagedPerks(): Promise<ManagedPerk[]>;
+  createPerk(input: PerkUpsertInput): Promise<ManagedPerk>;
+  updatePerk(perkId: string, input: PerkUpsertInput): Promise<ManagedPerk>;
+  deletePerk(perkId: string): Promise<void>;
   claimPerk(perkId: string, options: ClaimPerkOptions): Promise<ClaimResult>;
   listVouchers(): Promise<Voucher[]>;
   getVoucher(voucherId: string): Promise<Voucher>;

@@ -467,6 +467,7 @@ describe('portal navigation', () => {
       'Digital ID',
       'Officer Points',
       'Perks Marketplace',
+      'Manage Perks',
       'Event Check-in',
       'My Vouchers',
     ]);

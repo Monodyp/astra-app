@@ -20,6 +20,10 @@ import {
 } from '../controllers/eventsController.js';
 import {
   getPerks,
+  getManagedPerks,
+  createPerkHandler,
+  updatePerkHandler,
+  deletePerkHandler,
   redeemPerkHandler,
   getVouchersMe,
   getVoucherById,
@@ -91,6 +95,30 @@ router.post(
 
 // Perks & Vouchers routes
 router.get('/perks', authMiddleware, getPerks);
+router.get(
+  '/perks/manage',
+  authMiddleware,
+  requireRole('officer'),
+  getManagedPerks
+);
+router.post(
+  '/perks',
+  authMiddleware,
+  requireRole('officer'),
+  createPerkHandler
+);
+router.put(
+  '/perks/:id',
+  authMiddleware,
+  requireRole('officer'),
+  updatePerkHandler
+);
+router.delete(
+  '/perks/:id',
+  authMiddleware,
+  requireRole('officer'),
+  deletePerkHandler
+);
 router.post('/perks/:id/redeem', authMiddleware, redeemPerkHandler);
 router.get('/vouchers/me', authMiddleware, getVouchersMe);
 router.get('/vouchers/:id', authMiddleware, getVoucherById);

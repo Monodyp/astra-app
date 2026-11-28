@@ -52,6 +52,7 @@ describe('portal shell', () => {
       'Digital ID',
       'Officer Points',
       'Perks Marketplace',
+      'Manage Perks',
       'Event Check-in',
       'My Vouchers',
     ]);
