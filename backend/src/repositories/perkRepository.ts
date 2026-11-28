@@ -41,11 +41,16 @@ export interface PerkRepository {
   clear(): void;
 }
 
+function optionalStoredDate(value: unknown): Date | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  return storedDate(value);
+}
+
 function normalizePerk(perk: Perk): Perk {
   return {
     ...perk,
-    availableFrom: storedDate(perk.availableFrom),
-    availableUntil: storedDate(perk.availableUntil),
+    availableFrom: optionalStoredDate(perk.availableFrom),
+    availableUntil: optionalStoredDate(perk.availableUntil),
     imageUrl: perk.imageUrl ?? null,
   };
 }

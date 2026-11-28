@@ -388,26 +388,28 @@ function mapPerk(perk: BackendPerk, claimedCount: number): Perk {
 function mapManagedPerk(perk: BackendPerk): ManagedPerk {
   const category: PerkCategory =
     perk.category && perk.category in PERK_CATEGORY_LABELS ? perk.category : 'discount';
+  const partner = typeof perk.partnerName === 'string' ? perk.partnerName : '';
+  const title = typeof perk.title === 'string' ? perk.title : '';
   return {
     id: perk.id,
-    name: perk.title,
-    partner: perk.partnerName,
+    name: title,
+    partner,
     category,
-    eyebrow: perk.eyebrow ?? perk.partnerName,
-    headline: perk.headline ?? perk.title,
+    eyebrow: perk.eyebrow ?? partner,
+    headline: perk.headline ?? title,
     subline: perk.subline ?? '',
     description: perk.description ?? '',
-    bannerLabel: perk.bannerLabel ?? perk.partnerName.toUpperCase(),
-    cost: perk.pointsCost,
+    bannerLabel: perk.bannerLabel ?? partner.toUpperCase(),
+    cost: Number.isFinite(perk.pointsCost) ? perk.pointsCost : 0,
     stock: perk.stock ?? null,
     claimLimit: perk.claimLimit ?? 1,
     validityDays: perk.validityDays ?? 30,
     featured: Boolean(perk.featured),
     isActive: perk.isActive !== false,
-    instructions: perk.instructions ?? '',
+    instructions: typeof perk.instructions === 'string' ? perk.instructions : '',
     imageUrl: perk.imageUrl ?? null,
-    availableFrom: perk.availableFrom ?? null,
-    availableUntil: perk.availableUntil ?? null,
+    availableFrom: typeof perk.availableFrom === 'string' ? perk.availableFrom : null,
+    availableUntil: typeof perk.availableUntil === 'string' ? perk.availableUntil : null,
   };
 }
 
@@ -457,12 +459,22 @@ export function createLiveDataSource(
       throw new DataError('unauthenticated', 'Sign in to continue.');
     }
 
-    const token = await user.getIdToken(false);
+    let token: string;
+    try {
+      token = await user.getIdToken(false);
+    } catch (error) {
+      throw mapFirebaseError(error);
+    }
     try {
       return await request<T>(endpoint, { ...init, token });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        const refreshedToken = await user.getIdToken(true);
+        let refreshedToken: string;
+        try {
+          refreshedToken = await user.getIdToken(true);
+        } catch (refreshError) {
+          throw mapFirebaseError(refreshError);
+        }
         try {
           return await request<T>(endpoint, { ...init, token: refreshedToken });
         } catch (retryError) {
@@ -705,10 +717,16 @@ export function createLiveDataSource(
     },
 
     async listManagedPerks(): Promise<ManagedPerk[]> {
-      const res = await withAuth<{ perks: BackendPerk[] }>('/perks/manage', {
+      const res = await withAuth<{ perks?: BackendPerk[] }>('/perks/manage', {
         method: 'GET',
       });
-      return (res.data.perks ?? []).map(mapManagedPerk);
+      if (!res.data || !Array.isArray(res.data.perks)) {
+        throw new DataError(
+          'unavailable',
+          'Unexpected response from the marketplace service.'
+        );
+      }
+      return res.data.perks.map(mapManagedPerk);
     },
 
     async createPerk(input: PerkUpsertInput): Promise<ManagedPerk> {
