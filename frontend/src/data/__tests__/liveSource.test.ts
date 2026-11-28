@@ -314,4 +314,43 @@ describe('liveDataSource', () => {
       qrValue: 'signed-qr',
     });
   });
+
+  it('handles sparse legacy perk records and invalid payloads cleanly in listManagedPerks', async () => {
+    const auth = createFakeAuth(createFakeUser());
+    const request: LiveRequestFn = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: 200,
+        data: {
+          perks: [
+            {
+              id: 'legacy-perk',
+              title: 'Legacy Perk',
+              pointsCost: 50,
+              stock: null,
+            },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        data: null,
+      }) as LiveRequestFn;
+
+    const live = createLiveDataSource({ auth: auth.client, request });
+    const perks = await live.listManagedPerks();
+    expect(perks).toHaveLength(1);
+    expect(perks[0]).toMatchObject({
+      id: 'legacy-perk',
+      name: 'Legacy Perk',
+      partner: '',
+      cost: 50,
+      isActive: true,
+    });
+
+    await expect(live.listManagedPerks()).rejects.toMatchObject({
+      code: 'unavailable',
+      message: 'Unexpected response from the marketplace service.',
+    });
+  });
 });
