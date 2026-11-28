@@ -93,3 +93,14 @@ body {
   background-color: #090d16;
   color: #f1f5f9;
 }
+
+input.astra-no-spinner::-webkit-outer-spin-button,
+input.astra-no-spinner::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input.astra-no-spinner {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

@@ -11,6 +11,7 @@ export const Modal: React.FC<{
 }> = ({ label, onClose, children, className = '', busy = false }) => {
   const overlay = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
+  const backdropPressed = useRef(false);
   const close = useRef(onClose);
   close.current = () => { if (!busy) onClose(); };
 
@@ -93,8 +94,14 @@ export const Modal: React.FC<{
       ref={overlay}
       className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 p-4"
       style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+      onMouseDown={(event) => {
+        backdropPressed.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) close.current();
+        if (backdropPressed.current && event.target === event.currentTarget) {
+          close.current();
+        }
+        backdropPressed.current = false;
       }}
     >
       <div
@@ -107,15 +114,17 @@ export const Modal: React.FC<{
         className={`max-h-[calc(100dvh-2rem)] w-full max-w-2xl space-y-4 overflow-y-auto border border-astra-primary-dark bg-astra-black p-4 font-astra text-astra-white sm:p-6 ${className}`}
         style={{ maxHeight: 'calc(100dvh - max(1rem, env(safe-area-inset-top)) - max(1rem, env(safe-area-inset-bottom)))' }}
       >
-        <button
-          type="button"
-          onClick={() => close.current()}
-          disabled={busy}
-          className={`${secondaryButton} ml-auto flex min-w-11`}
-          aria-label={`Close ${label.toLowerCase()}`}
-        >
-          Close
-        </button>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => close.current()}
+            disabled={busy}
+            className={`${secondaryButton} min-w-11`}
+            aria-label={`Close ${label.toLowerCase()}`}
+          >
+            Close
+          </button>
+        </div>
         {children}
       </div>
     </div>,
