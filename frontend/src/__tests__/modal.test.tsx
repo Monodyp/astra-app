@@ -65,4 +65,25 @@ describe('portal modal', () => {
     expect(opener).toHaveFocus();
     expect(opener.closest('[aria-hidden="true"]')).toBeNull();
   });
+
+  it('does not close when dragging text selection from inside the modal out to the backdrop', () => {
+    const onClose = vi.fn();
+    render(
+      <Modal label="Select text" onClose={onClose}>
+        <p>Highlight me</p>
+      </Modal>
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Select text' });
+    const backdrop = dialog.parentElement!;
+
+    // Drag starts inside modal, releases on backdrop
+    fireEvent.mouseDown(screen.getByText('Highlight me'));
+    fireEvent.click(backdrop);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Direct click starting and ending on backdrop still closes
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

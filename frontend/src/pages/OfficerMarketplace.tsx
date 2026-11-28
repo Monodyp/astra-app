@@ -5,8 +5,10 @@ import {
   Eye,
   EyeOff,
   ImagePlus,
+  Minus,
   MoreVertical,
   Pencil,
+  Plus,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -74,6 +76,87 @@ const AstraCheckbox: React.FC<{
     </span>
   </span>
 );
+
+const NumberStepperInput: React.FC<{
+  id: string;
+  label: string;
+  value: string;
+  placeholder?: string;
+  min: number;
+  max: number;
+  step?: number;
+  suffix?: string;
+  disabled?: boolean;
+  heightClass?: string;
+  onChange: (next: string) => void;
+}> = ({
+  id,
+  label,
+  value,
+  placeholder,
+  min,
+  max,
+  step = 1,
+  suffix,
+  disabled = false,
+  heightClass = 'h-11',
+  onChange,
+}) => {
+  const numeric = Number(value);
+  const current = Number.isFinite(numeric) && value !== '' ? numeric : min;
+
+  const adjust = (delta: number) => {
+    const next = Math.min(max, Math.max(min, current + delta));
+    onChange(String(next));
+  };
+
+  return (
+    <div
+      className={`flex ${heightClass} items-stretch border border-astra-white/15 bg-black/50 transition-colors focus-within:border-astra-primary-light ${
+        disabled ? 'opacity-60' : ''
+      }`}
+    >
+      <input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className="astra-no-spinner min-w-0 flex-1 bg-transparent px-2.5 text-base text-astra-white placeholder:text-astra-gray/70 focus:outline-none md:text-sm"
+      />
+      {suffix && (
+        <span className="flex shrink-0 items-center pr-1.5 text-[10px] font-bold uppercase tracking-wide text-astra-primary-light">
+          {suffix}
+        </span>
+      )}
+      <div className="flex shrink-0 border-l border-astra-white/15">
+        <button
+          type="button"
+          aria-label={`Decrease ${label}`}
+          disabled={disabled || current <= min}
+          onClick={() => adjust(-step)}
+          className="flex w-8 items-center justify-center text-astra-gray transition-colors hover:bg-astra-primary-dark/40 hover:text-astra-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-astra-primary-light disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label={`Increase ${label}`}
+          disabled={disabled || current >= max}
+          onClick={() => adjust(step)}
+          className="flex w-8 items-center justify-center border-l border-astra-white/15 text-astra-gray transition-colors hover:bg-astra-primary-dark/40 hover:text-astra-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-astra-primary-light disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+};
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
@@ -467,27 +550,23 @@ const PerkFormModal: React.FC<{
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-[1.25fr_1fr_1fr]">
           <div>
             <label htmlFor={costId} className="block text-sm font-bold">
               Price (PTS)
             </label>
-            <div className="relative mt-1.5">
-              <input
+            <div className="mt-1.5">
+              <NumberStepperInput
                 id={costId}
-                type="number"
-                inputMode="numeric"
+                label="Price (PTS)"
                 min={1}
                 max={100000}
-                step={1}
+                step={10}
+                suffix="PTS"
                 value={form.cost}
                 disabled={saving}
-                onChange={(e) => setForm({ ...form, cost: e.target.value })}
-                className={`${fieldClass} h-11 pr-12`}
+                onChange={(cost) => setForm({ ...form, cost })}
               />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[10px] font-medium text-astra-primary-light">
-                PTS
-              </span>
             </div>
           </div>
 
@@ -503,10 +582,14 @@ const PerkFormModal: React.FC<{
                 onChange={(e) =>
                   setForm({ ...form, category: e.target.value as PerkCategory })
                 }
-                className={`${fieldClass} h-11 appearance-none pr-9`}
+                className={`${fieldClass} h-11 cursor-pointer appearance-none border-astra-primary-dark/80 bg-[#070c12] pr-9 transition-colors hover:border-astra-primary-light`}
               >
                 {CATEGORY_ORDER.map((category) => (
-                  <option key={category} value={category}>
+                  <option
+                    key={category}
+                    value={category}
+                    className="bg-[#0b1118] text-astra-white"
+                  >
                     {PERK_CATEGORY_LABELS[category]}
                   </option>
                 ))}
@@ -538,19 +621,18 @@ const PerkFormModal: React.FC<{
                 Unlimited
               </label>
             </div>
-            <input
-              id={stockId}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={100000}
-              step={1}
-              value={form.unlimitedStock ? '' : form.stock}
-              placeholder={form.unlimitedStock ? 'Unlimited' : '0'}
-              disabled={saving || form.unlimitedStock}
-              onChange={(e) => setForm({ ...form, stock: e.target.value })}
-              className={`${fieldClass} mt-1.5 h-11`}
-            />
+            <div className="mt-1.5">
+              <NumberStepperInput
+                id={stockId}
+                label="Stock"
+                min={0}
+                max={100000}
+                value={form.unlimitedStock ? '' : form.stock}
+                placeholder={form.unlimitedStock ? '∞' : '0'}
+                disabled={saving || form.unlimitedStock}
+                onChange={(stock) => setForm({ ...form, stock })}
+              />
+            </div>
           </div>
         </div>
 
@@ -659,35 +741,35 @@ const PerkFormModal: React.FC<{
                 <label htmlFor={claimLimitId} className="block text-xs font-bold">
                   Claim Limit per Member
                 </label>
-                <input
-                  id={claimLimitId}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={100}
-                  step={1}
-                  value={form.claimLimit}
-                  disabled={saving}
-                  onChange={(e) => setForm({ ...form, claimLimit: e.target.value })}
-                  className={`${fieldClass} mt-1 h-10`}
-                />
+                <div className="mt-1">
+                  <NumberStepperInput
+                    id={claimLimitId}
+                    label="Claim Limit per Member"
+                    min={1}
+                    max={100}
+                    heightClass="h-10"
+                    value={form.claimLimit}
+                    disabled={saving}
+                    onChange={(claimLimit) => setForm({ ...form, claimLimit })}
+                  />
+                </div>
               </div>
               <div>
                 <label htmlFor={validityId} className="block text-xs font-bold">
                   Voucher Validity (days)
                 </label>
-                <input
-                  id={validityId}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={3650}
-                  step={1}
-                  value={form.validityDays}
-                  disabled={saving}
-                  onChange={(e) => setForm({ ...form, validityDays: e.target.value })}
-                  className={`${fieldClass} mt-1 h-10`}
-                />
+                <div className="mt-1">
+                  <NumberStepperInput
+                    id={validityId}
+                    label="Voucher Validity (days)"
+                    min={1}
+                    max={3650}
+                    heightClass="h-10"
+                    value={form.validityDays}
+                    disabled={saving}
+                    onChange={(validityDays) => setForm({ ...form, validityDays })}
+                  />
+                </div>
               </div>
               <div>
                 <label htmlFor={headlineId} className="block text-xs font-bold">
@@ -807,7 +889,15 @@ const PerkFormModal: React.FC<{
           </p>
         )}
 
-        <div className="flex flex-col gap-3 pt-1 sm:flex-row">
+        <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            className={secondaryButton}
+            onClick={onClose}
+            disabled={saving}
+          >
+            Cancel
+          </button>
           <button
             type="submit"
             className={primaryButton}
@@ -818,14 +908,6 @@ const PerkFormModal: React.FC<{
               : editing
                 ? 'Save Changes'
                 : 'Create Perk'}
-          </button>
-          <button
-            type="button"
-            className={secondaryButton}
-            onClick={onClose}
-            disabled={saving}
-          >
-            Cancel
           </button>
         </div>
       </form>
@@ -1076,11 +1158,17 @@ export const OfficerMarketplace: React.FC = () => {
               onChange={(e) =>
                 setCategoryFilter(e.target.value as 'all' | PerkCategory)
               }
-              className={`${fieldClass} h-10 w-auto appearance-none pr-9`}
+              className={`${fieldClass} h-10 w-auto cursor-pointer appearance-none border-astra-primary-dark/80 bg-[#070c12] pr-9 transition-colors hover:border-astra-primary-light`}
             >
-              <option value="all">All Categories</option>
+              <option value="all" className="bg-[#0b1118] text-astra-white">
+                All Categories
+              </option>
               {CATEGORY_ORDER.map((category) => (
-                <option key={category} value={category}>
+                <option
+                  key={category}
+                  value={category}
+                  className="bg-[#0b1118] text-astra-white"
+                >
                   {PERK_CATEGORY_LABELS[category]}
                 </option>
               ))}
@@ -1096,11 +1184,17 @@ export const OfficerMarketplace: React.FC = () => {
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-              className={`${fieldClass} h-10 w-auto appearance-none pr-9`}
+              className={`${fieldClass} h-10 w-auto cursor-pointer appearance-none border-astra-primary-dark/80 bg-[#070c12] pr-9 transition-colors hover:border-astra-primary-light`}
             >
-              <option value="all">All Statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
+              <option value="all" className="bg-[#0b1118] text-astra-white">
+                All Statuses
+              </option>
+              <option value="active" className="bg-[#0b1118] text-astra-white">
+                Active
+              </option>
+              <option value="inactive" className="bg-[#0b1118] text-astra-white">
+                Inactive
+              </option>
             </select>
             <ChevronDown
               className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-astra-primary-light"
@@ -1316,7 +1410,15 @@ export const OfficerMarketplace: React.FC = () => {
             )}{' '}
             Existing member vouchers already claimed will remain valid.
           </p>
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={deleteBusy}
+              onClick={() => setDeleteTargets([])}
+            >
+              Cancel
+            </button>
             <button
               type="button"
               className={dangerOutlineButton}
@@ -1328,14 +1430,6 @@ export const OfficerMarketplace: React.FC = () => {
                 : deleteTargets.length > 1
                   ? `Delete ${deleteTargets.length} Perks`
                   : 'Delete Perk'}
-            </button>
-            <button
-              type="button"
-              className={secondaryButton}
-              disabled={deleteBusy}
-              onClick={() => setDeleteTargets([])}
-            >
-              Cancel
             </button>
           </div>
         </Modal>
